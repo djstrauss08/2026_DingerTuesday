@@ -1,0 +1,150 @@
+{
+  "providers": [
+    {
+      "id": "primary-odds-api",
+      "name": "Primary Odds Provider",
+      "enabled": true,
+      "priority": 1,
+      "baseUrl": "https://api.your-odds-provider.com",
+      "auth": {
+        "type": "bearer"
+      },
+      "request": {
+        "method": "GET",
+        "endpoint": "/v1/mlb/player-props",
+        "dateParam": {
+          "name": "date",
+          "format": "YYYY-MM-DD",
+          "location": "query"
+        },
+        "playerIdsParam": {
+          "name": "playerIds",
+          "format": "comma",
+          "location": "query"
+        },
+        "queryParams": {
+          "market": "home_run",
+          "sport": "mlb"
+        }
+      },
+      "response": {
+        "rootPath": "data.props",
+        "book": {
+          "path": "sportsbook",
+          "transform": "string"
+        },
+        "eventId": {
+          "path": "game.gameId",
+          "transform": "string"
+        },
+        "playerId": {
+          "path": "player.mlbamId",
+          "transform": "string"
+        },
+        "playerName": {
+          "path": "player.name"
+        },
+        "line": {
+          "path": "line",
+          "default": 0.5
+        },
+        "priceAmerican": {
+          "path": "odds.american",
+          "transform": "number"
+        },
+        "timestamp": {
+          "path": "updatedAt",
+          "transform": "timestamp"
+        },
+        "marketType": {
+          "field": "market",
+          "values": {
+            "home_run": "PLAYER_HOME_RUN",
+            "hr": "PLAYER_HOME_RUN",
+            "homerun": "PLAYER_HOME_RUN",
+            "total_bases": "PLAYER_TOTAL_BASES",
+            "hits": "PLAYER_HITS",
+            "rbi": "PLAYER_RBIS"
+          },
+          "default": "PLAYER_HOME_RUN"
+        }
+      },
+      "rateLimit": {
+        "requestsPerMinute": 30,
+        "requestsPerHour": 500
+      },
+      "cache": {
+        "ttlSeconds": 60,
+        "staleThresholdSeconds": 300
+      },
+      "healthCheck": {
+        "endpoint": "/health",
+        "expectedStatus": 200
+      }
+    },
+    {
+      "id": "backup-odds-api",
+      "name": "Backup Provider",
+      "enabled": true,
+      "priority": 2,
+      "baseUrl": "https://backup-api.example.com",
+      "auth": {
+        "type": "api_key_header",
+        "headerName": "X-API-Key"
+      },
+      "request": {
+        "method": "POST",
+        "endpoint": "/props/query",
+        "dateParam": {
+          "name": "gameDate",
+          "format": "YYYYMMDD",
+          "location": "body"
+        },
+        "playerIdsParam": {
+          "name": "players",
+          "format": "array",
+          "location": "body"
+        },
+        "bodyTemplate": {
+          "sport": "MLB",
+          "propType": "HR"
+        }
+      },
+      "response": {
+        "rootPath": "results",
+        "book": {
+          "path": "book_name"
+        },
+        "eventId": {
+          "path": "event_id"
+        },
+        "playerId": {
+          "path": "player_id"
+        },
+        "priceAmerican": {
+          "path": "price"
+        },
+        "timestamp": {
+          "path": "timestamp"
+        }
+      },
+      "cache": {
+        "ttlSeconds": 90,
+        "staleThresholdSeconds": 300
+      }
+    }
+  ],
+  "defaults": {
+    "staleThresholdSeconds": 300,
+    "cacheTtlSeconds": 60,
+    "requestTimeoutMs": 10000,
+    "retryAttempts": 2,
+    "retryDelayMs": 1000
+  },
+  "fallbackToMock": true,
+  "debug": {
+    "logRequests": true,
+    "logResponses": false,
+    "logMappingErrors": true
+  }
+}

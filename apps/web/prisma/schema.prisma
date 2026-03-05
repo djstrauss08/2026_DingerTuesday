@@ -1,0 +1,202 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// Generic cache entry for raw API responses
+model CacheEntry {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  data      String   // JSON stringified data
+  source    String   // e.g., "stats-service", "odds-api"
+  fetchedAt DateTime @default(now())
+  expiresAt DateTime
+  ttlSeconds Int
+
+  @@index([key])
+  @@index([expiresAt])
+}
+
+// Cached game/slate data
+model CachedGame {
+  id              String   @id
+  date            String
+  startTime       String
+  homeTeamId      String
+  homeTeamName    String
+  homeTeamAbbrev  String
+  awayTeamId      String
+  awayTeamName    String
+  awayTeamAbbrev  String
+  venueId         String
+  venueName       String
+  venueParkFactor Float?
+  status          String
+  
+  homePitcherId   String?
+  homePitcherName String?
+  homePitcherThrows String?
+  awayPitcherId   String?
+  awayPitcherName String?
+  awayPitcherThrows String?
+  
+  fetchedAt       DateTime @default(now())
+  expiresAt       DateTime
+
+  hitters         CachedHitter[]
+
+  @@index([date])
+  @@index([expiresAt])
+}
+
+// Cached hitter daily row (the main table data)
+model CachedHitter {
+  id                String   @id @default(cuid())
+  playerId          String
+  playerName        String
+  date              String
+  
+  teamId            String
+  teamName          String
+  teamAbbrev        String
+  opponentId        String
+  opponentName      String
+  opponentAbbrev    String
+  
+  gameId            String
+  gameTime          String
+  bats              String
+  
+  opposingPitcherId    String?
+  opposingPitcherName  String?
+  opposingPitcherThrows String?
+  
+  // Season stats
+  seasonHr          Int      @default(0)
+  seasonPa          Int      @default(0)
+  seasonHrPerPa     Float    @default(0)
+  seasonIso         Float    @default(0)
+  seasonSlg         Float    @default(0)
+  seasonAvg         Float    @default(0)
+  
+  // Recent stats (last 14 days)
+  recentHr          Int?
+  recentPa          Int?
+  recentHrPerPa     Float?
+  recentIso         Float?
+  recentDays        Int?
+  
+  // Split stats
+  splitIsoVsHand    Float?
+  
+  // Venue
+  venueName         String
+  venueParkFactor   Float?
+  
+  fetchedAt         DateTime @default(now())
+  expiresAt         DateTime
+
+  game              CachedGame @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  oddsSnapshots     OddsSnapshot[]
+
+  @@unique([playerId, date])
+  @@index([date])
+  @@index([gameId])
+  @@index([playerId])
+  @@index([expiresAt])
+}
+
+// Odds snapshot for tracking movement
+model OddsSnapshot {
+  id              String   @id @default(cuid())
+  playerId        String
+  date            String
+  eventId         String
+  marketType      String   @default("PLAYER_HOME_RUN")
+  
+  // Best odds
+  bestBook        String?
+  bestPrice       Int?
+  bestImpliedProb Float?
+  
+  // All books (JSON array of quotes)
+  booksJson       String?
+  
+  // Movement tracking
+  previousPrice   Int?
+  movementDir     String?  // UP, DOWN, FLAT
+  
+  isStale         Boolean  @default(false)
+  lastUpdated     DateTime?
+  
+  fetchedAt       DateTime @default(now())
+
+  hitter          CachedHitter? @relation(fields: [playerId, date], references: [playerId, date], onDelete: Cascade)
+
+  @@index([playerId, date])
+  @@index([fetchedAt])
+}
+
+// Player detail cache (extended info)
+model CachedPlayerDetail {
+  id              String   @id @default(cuid())
+  playerId        String
+  date            String
+  
+  // Player info
+  playerName      String
+  firstName       String
+  lastName        String
+  teamId          String
+  teamName        String
+  teamAbbrev      String
+  position        String
+  bats            String
+  throws          String
+  
+  // Current game context
+  gameId          String?
+  opponentId      String?
+  opponentName    String?
+  opponentAbbrev  String?
+  gameTime        String?
+  venueId         String?
+  venueName       String?
+  venueParkFactor Float?
+  
+  opposingPitcherId    String?
+  opposingPitcherName  String?
+  opposingPitcherThrows String?
+  
+  // Season stats (JSON for flexibility)
+  seasonStatsJson String
+  
+  // Recent stats (JSON)
+  recentStatsJson String?
+  
+  // Splits (JSON)
+  splitsJson      String?
+  
+  fetchedAt       DateTime @default(now())
+  expiresAt       DateTime
+
+  @@unique([playerId, date])
+  @@index([playerId])
+  @@index([date])
+  @@index([expiresAt])
+}
+
+// System metadata and stats
+model SystemStats {
+  id              String   @id @default("system")
+  lastSlateRefresh DateTime?
+  lastHittersRefresh DateTime?
+  lastOddsRefresh DateTime?
+  cacheHits       Int      @default(0)
+  cacheMisses     Int      @default(0)
+  totalRequests   Int      @default(0)
+  updatedAt       DateTime @updatedAt
+}
