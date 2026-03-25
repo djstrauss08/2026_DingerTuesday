@@ -12,7 +12,7 @@ import { SaveButton } from "@/components/save-button";
 import { formatStat, formatGameTime, formatPercentage } from "@/lib/utils";
 import { ArrowLeft, AlertCircle, Clock, MapPin, User, Zap } from "lucide-react";
 import type { PlayerResponse, HitterDailyRow } from "@/lib/types";
-import { format, parseISO } from "date-fns";
+import { format } from "date-fns";
 import { computePowerScore, getPowerScoreColor, getPowerScoreLabel } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 

@@ -51,7 +51,7 @@ function main() {
       cwd: statsServiceDir,
       stdio: 'inherit',
       env: { ...process.env },
-      shell: true,
+      shell: '/bin/sh',
     }
   );
 
@@ -61,7 +61,7 @@ function main() {
       cwd: webDir,
       stdio: 'inherit',
       env: { ...process.env },
-      shell: true,
+      shell: '/bin/sh',
     }
   );
 

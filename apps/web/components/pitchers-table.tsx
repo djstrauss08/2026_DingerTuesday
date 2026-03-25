@@ -22,7 +22,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { formatStat, formatGameTime, cn } from "@/lib/utils";
-import { computeAllAttackScores, type AttackScoreBreakdown } from "@/lib/analytics";
+import { computeAllAttackScores } from "@/lib/analytics";
+import type { AttackScoreBreakdown } from "@/lib/types";
 import {
   ArrowUpDown,
   ArrowUp,

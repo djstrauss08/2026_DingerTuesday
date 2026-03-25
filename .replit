@@ -70,6 +70,5 @@ HOMERUN_ODDS_FEED_URL = "https://djstrauss08.github.io/HomeRunOdds/api/v1/homeru
 ODDS_API_BASE_URL = ""
 
 [deployment]
-deploymentTarget = "vm"
-run = ["bash", "-c", "python3 -m uvicorn app.main:app --port 8000 --host 0.0.0.0 --app-dir apps/stats-service & cd apps/web && npm start"]
-build = ["bash", "-c", "cd apps/web && npm run build"]
+deploymentTarget = "cloudrun"
+run = ["sh", "-c", "bash -c \"python3 -m uvicorn app.main:app --port 8000 --host 0.0.0.0 --app-dir apps/stats-service & cd apps/web && npm start\""]

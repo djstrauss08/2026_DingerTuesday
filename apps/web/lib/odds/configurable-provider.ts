@@ -1,7 +1,7 @@
 import { OddsProvider, OddsQuote } from './types';
 import { ProviderConfig } from './config';
 import { mapResponseToQuotes, MappingResult } from './field-mapper';
-import { format, parse } from 'date-fns';
+import { format } from 'date-fns';
 
 /**
  * A configurable odds provider that can be set up via JSON config.
@@ -250,7 +250,7 @@ export class ConfigurableOddsProvider implements OddsProvider {
   
   private formatDate(date: string): string {
     const dateFormat = this.config.request.dateParam?.format || 'YYYY-MM-DD';
-    const parsed = parse(date, 'yyyy-MM-dd', new Date());
+    const parsed = new Date(date + 'T00:00:00');
     
     switch (dateFormat) {
       case 'YYYYMMDD':

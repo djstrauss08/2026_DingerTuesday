@@ -293,7 +293,7 @@ class CacheService {
 
     let hitters = wrapped.hitters.map((h) => ({ ...h, odds: h.odds ?? null }));
     if (filteredFromAll && gameIds?.length) {
-      hitters = filterHittersByGameIds(hitters, gameIds);
+      hitters = filterHittersByGameIds(hitters, gameIds).map((h) => ({ ...h, odds: h.odds ?? null }));
     }
     if (hitters.length === 0) {
       this.stats.misses++;
@@ -456,7 +456,7 @@ class CacheService {
     if (!wrapped) return null;
     let hitters = wrapped.hitters.map((h) => ({ ...h, odds: h.odds ?? null }));
     if (filteredFromAll && gameIds?.length) {
-      hitters = filterHittersByGameIds(hitters, gameIds);
+      hitters = filterHittersByGameIds(hitters, gameIds).map((h) => ({ ...h, odds: h.odds ?? null }));
     }
     if (hitters.length === 0) return null;
     return {

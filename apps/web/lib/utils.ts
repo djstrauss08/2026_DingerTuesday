@@ -1,13 +1,13 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { format, isValid, parseISO } from "date-fns";
+import { format, isValid } from "date-fns";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Calendar date from YYYY-MM-DD; invalid or empty → today (avoids parseISO throw). */
+/** Calendar date from YYYY-MM-DD; invalid or empty → today. */
 export function parseCalendarDate(iso: string): Date {
   if (!iso?.trim() || !ISO_DATE.test(iso)) return new Date();
-  const d = parseISO(iso);
+  const d = new Date(iso + "T00:00:00");
   return isValid(d) ? d : new Date();
 }
 
