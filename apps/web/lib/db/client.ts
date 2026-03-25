@@ -4,12 +4,14 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 function getDbPath(): string {
-  if (process.env.DATABASE_URL) {
-    const url = process.env.DATABASE_URL;
+  const url = process.env.SQLITE_DATABASE_URL || process.env.DATABASE_URL;
+  if (url) {
     if (url.startsWith('file:')) {
       return url.replace('file:', '');
     }
-    return url;
+    if (!url.startsWith('postgresql') && !url.startsWith('postgres') && !url.startsWith('mysql')) {
+      return url;
+    }
   }
   return path.resolve(process.cwd(), 'dev.db');
 }

@@ -65,9 +65,7 @@ export function FunDataLoader({
   const steps = useMemo(() => STEPS[context] ?? STEPS.default, [context]);
   const [phase, setPhase] = useState(0);
   const [tailBoost, setTailBoost] = useState(0);
-  const [quipIndex, setQuipIndex] = useState(() =>
-    Math.floor(Math.random() * QUIPS.length)
-  );
+  const [quipIndex, setQuipIndex] = useState(0);
 
   useEffect(() => {
     const id = window.setInterval(() => {

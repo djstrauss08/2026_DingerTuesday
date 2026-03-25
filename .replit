@@ -1,0 +1,68 @@
+modules = ["nodejs-20", "python-3.12", "web", "bash"]
+[agent]
+expertMode = true
+
+[nix]
+channel = "stable-25_05"
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Start application"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Stats Service"
+
+[[workflows.workflow]]
+name = "Start application"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd apps/web && npm run dev"
+waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[workflows.workflow]]
+name = "Stats Service"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 -m uvicorn app.main:app --reload --port 8000 --host 0.0.0.0 --app-dir apps/stats-service"
+waitForPort = 8000
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[ports]]
+localPort = 5000
+externalPort = 80
+
+[[ports]]
+localPort = 8000
+externalPort = 8000
+
+[userenv]
+
+[userenv.shared]
+ARCHIVED_SEASON_DATABASE_URL = "file:/home/runner/workspace/apps/web/dev.db"
+STATS_SERVICE_URL = "http://localhost:8000"
+NEXT_PUBLIC_COMING_SOON = "false"
+MOCK_ODDS = "true"
+CACHE_TTL_SLATE = "300"
+CACHE_TTL_HITTERS = "300"
+CACHE_TTL_PLAYER = "600"
+CACHE_TTL_ODDS = "60"
+ODDS_STALE_THRESHOLD = "300"
+SQLITE_DATABASE_URL = "file:/home/runner/workspace/apps/web/dev.db"
