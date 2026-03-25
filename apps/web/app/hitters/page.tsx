@@ -81,7 +81,7 @@ export default function HittersPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
           <h1 className="text-title">Hitters</h1>
-          <p className="text-muted-foreground flex flex-wrap items-center gap-2">
+          <div className="text-muted-foreground flex flex-wrap items-center gap-2">
             <span>{displayDate}</span>
             {selectedGameIds.length > 0 && (
               <Badge variant="secondary">
@@ -89,7 +89,7 @@ export default function HittersPage() {
                 {selectedGameIds.length !== 1 ? "s" : ""} selected
               </Badge>
             )}
-          </p>
+          </div>
           <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
             25 players per page, sorted by last season&apos;s home runs (rookies use the
             current year).
