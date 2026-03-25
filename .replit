@@ -71,5 +71,5 @@ ODDS_API_BASE_URL = ""
 
 [deployment]
 deploymentTarget = "vm"
-run = ["bash", "-c", "python3 -m uvicorn app.main:app --port 8000 --host 0.0.0.0 --app-dir apps/stats-service & cd apps/web && node_modules/.bin/next start -p 80 -H 0.0.0.0"]
+run = ["bash", "-c", "python3 -m uvicorn app.main:app --port 8000 --host 0.0.0.0 --app-dir apps/stats-service & cd apps/web && npm run start:prod"]
 build = ["bash", "-c", "cd apps/web && npm run build"]
