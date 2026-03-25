@@ -2,20 +2,44 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
-import { DatePicker } from "./date-picker";
-import { Home, Users, Target, Bookmark, Settings } from "lucide-react";
+import { useDate } from "@/components/date-context";
+import { fetchHittersBff, fetchPitchersBff } from "@/lib/bff-client";
+import { Home, Users, Target, Bookmark, BookOpen } from "lucide-react";
 
-const navItems: { href: "/" | "/hitters" | "/pitchers" | "/shortlist" | "/settings"; label: string; icon: typeof Home }[] = [
+const navItems: { href: "/" | "/hitters" | "/pitchers" | "/shortlist" | "/glossary"; label: string; icon: typeof Home }[] = [
   { href: "/", label: "Today", icon: Home },
   { href: "/hitters", label: "Hitters", icon: Users },
   { href: "/pitchers", label: "Pitchers", icon: Target },
   { href: "/shortlist", label: "Shortlist", icon: Bookmark },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/glossary", label: "Glossary", icon: BookOpen },
 ];
 
 export function Header() {
   const pathname = usePathname();
+  const queryClient = useQueryClient();
+  const { selectedDate, selectedGameIds } = useDate();
+
+  const prefetchHitters = () => {
+    void queryClient.prefetchQuery({
+      queryKey: ["hitters", selectedDate, selectedGameIds],
+      queryFn: () =>
+        fetchHittersBff(selectedDate, selectedGameIds, {
+          depth: "full",
+          includeOdds: false,
+        }),
+      staleTime: 5 * 60 * 1000,
+    });
+  };
+
+  const prefetchPitchers = () => {
+    void queryClient.prefetchQuery({
+      queryKey: ["pitchers", selectedDate, selectedGameIds],
+      queryFn: () => fetchPitchersBff(selectedDate, selectedGameIds),
+      staleTime: 10 * 60 * 1000,
+    });
+  };
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -37,6 +61,10 @@ export function Header() {
                   <Link
                     key={item.href}
                     href={item.href}
+                    onMouseEnter={() => {
+                      if (item.href === "/hitters") prefetchHitters();
+                      if (item.href === "/pitchers") prefetchPitchers();
+                    }}
                     className={cn(
                       "flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-md transition-colors",
                       isActive
@@ -51,10 +79,6 @@ export function Header() {
               })}
             </nav>
           </div>
-
-          <div className="flex items-center gap-4">
-            <DatePicker />
-          </div>
         </div>
 
         <nav className="md:hidden flex items-center justify-around py-2 border-t -mx-4 px-4">
@@ -65,6 +89,10 @@ export function Header() {
               <Link
                 key={item.href}
                 href={item.href}
+                onMouseEnter={() => {
+                  if (item.href === "/hitters") prefetchHitters();
+                  if (item.href === "/pitchers") prefetchPitchers();
+                }}
                 className={cn(
                   "flex flex-col items-center gap-1 px-3 py-1 text-xs font-medium rounded-md transition-colors",
                   isActive

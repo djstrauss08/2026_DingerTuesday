@@ -11,7 +11,6 @@ export async function GET(
   const searchParams = request.nextUrl.searchParams;
   const date = searchParams.get('date');
   const skipCache = searchParams.get('skipCache') === 'true';
-  const useSampleData = process.env.USE_SAMPLE_DATA === 'true';
   const { playerId } = params;
   
   if (!date) {
@@ -22,14 +21,16 @@ export async function GET(
   }
   
   try {
-    if (!skipCache && !useSampleData) {
+    if (!skipCache) {
       const cached = await cacheService.getPlayerDetail(playerId, date);
       if (cached) {
         const eventId = cached.player.currentGame?.gameId || `${date}-game`;
         let oddsSnapshot = null;
         
         try {
-          const oddsMap = await fetchOddsForPlayers(date, [playerId], eventId);
+          const oddsMap = await fetchOddsForPlayers(date, [playerId], eventId, {
+            playerNamesById: { [playerId]: cached.player.player.name },
+          });
           oddsSnapshot = oddsMap.get(playerId) || null;
         } catch {
         }
@@ -52,7 +53,9 @@ export async function GET(
     let oddsSnapshot = null;
     
     try {
-      const oddsMap = await fetchOddsForPlayers(date, [playerId], eventId);
+      const oddsMap = await fetchOddsForPlayers(date, [playerId], eventId, {
+        playerNamesById: { [playerId]: p.player.name },
+      });
       oddsSnapshot = oddsMap.get(playerId) || null;
       
       if (oddsSnapshot) {
@@ -132,14 +135,11 @@ export async function GET(
       odds: oddsSnapshot ?? undefined,
     };
     
-    if (!useSampleData) {
-      await cacheService.savePlayerDetail(playerId, date, player);
-    }
-    
-    const response: PlayerResponse & { _sampleData?: boolean } = {
+    await cacheService.savePlayerDetail(playerId, date, player);
+
+    const response: PlayerResponse = {
       player,
       lastUpdated: data.last_updated,
-      ...(data._sampleData !== undefined && { _sampleData: data._sampleData }),
     };
     
     return NextResponse.json(response);

@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useDate } from "./date-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Skeleton } from "@/components/ui/skeleton";
+import { FunDataLoader } from "@/components/fun-data-loader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
@@ -114,18 +114,13 @@ export function GameSelector() {
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <div className="space-y-3">
-            {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-16 w-full" />
-            ))}
-          </div>
+          <FunDataLoader context="slate" compact />
         ) : data?.games.length === 0 ? (
           <div className="text-center py-6 px-4">
             <p className="text-muted-foreground mb-2">No games scheduled for this date.</p>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto">
               July 14–16, 2025 is the All-Star break. Try <strong>July 1</strong>,{" "}
-              <strong>July 8</strong>, or <strong>July 22</strong> for regular-season games. Or enable{" "}
-              <code className="text-xs">USE_SAMPLE_DATA=true</code> for demo data.
+              <strong>July 8</strong>, or <strong>July 22</strong> for regular-season games.
             </p>
             <Button variant="outline" size="sm" className="mt-3" onClick={handleRefresh}>
               Force refresh

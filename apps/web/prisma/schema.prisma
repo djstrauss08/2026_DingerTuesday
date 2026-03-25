@@ -81,6 +81,15 @@ model CachedHitter {
   seasonIso         Float    @default(0)
   seasonSlg         Float    @default(0)
   seasonAvg         Float    @default(0)
+
+  // Prior season baseline (e.g. previous full year MLB stats)
+  priorSeasonYear   Int?
+  priorSeasonHr     Int?
+  priorSeasonPa     Int?
+  priorSeasonHrPerPa Float?
+  priorSeasonIso    Float?
+  priorSeasonSlg    Float?
+  priorSeasonAvg    Float?
   
   // Recent stats (last 14 days)
   recentHr          Int?
@@ -199,4 +208,85 @@ model SystemStats {
   cacheMisses     Int      @default(0)
   totalRequests   Int      @default(0)
   updatedAt       DateTime @updatedAt
+}
+
+// --- Season stats (Fangraphs / pybaseball): historical snapshots + daily active-season refresh ---
+// Same tables for all seasons. Upsert key: @@unique([season, fangraphsId]).
+// lastSyncedAt / syncRunId: set by daily active-season job; null = historical/manual import only.
+model ArchivedSeasonBatting {
+  id             String   @id @default(cuid())
+  season         Int
+  fangraphsId    Int
+  mlbamPlayerId  String?
+  playerName     String
+  teamAbbrev     String
+  age            Int?
+  games          Int      @default(0)
+  pa             Int      @default(0)
+  ab             Int      @default(0)
+  h              Int      @default(0)
+  hr             Int      @default(0)
+  rbi            Int      @default(0)
+  bb             Int      @default(0)
+  so             Int      @default(0)
+  avg            Float    @default(0)
+  obp            Float    @default(0)
+  slg            Float    @default(0)
+  iso            Float    @default(0)
+  woba           Float?
+  wrcPlus        Float?
+  babip          Float?
+  hrPerPa        Float?
+  source         String   @default("fangraphs_pybaseball")
+  importedAt     DateTime @default(now())
+  lastSyncedAt   DateTime?
+  syncRunId      String?
+  updatedAt      DateTime @updatedAt
+
+  @@unique([season, fangraphsId])
+  @@index([season, mlbamPlayerId])
+  @@index([season, fangraphsId])
+  @@index([season, teamAbbrev])
+  @@index([season, lastSyncedAt])
+}
+
+model ArchivedSeasonPitching {
+  id             String   @id @default(cuid())
+  season         Int
+  fangraphsId    Int
+  mlbamPlayerId  String?
+  playerName     String
+  teamAbbrev     String
+  age            Int?
+  games          Int      @default(0)
+  gamesStarted   Int?
+  wins           Int?
+  losses         Int?
+  saves          Int?
+  holds          Int?
+  ip             Float?
+  tbf            Int?
+  ha             Int?
+  hr             Int      @default(0)
+  bb             Int      @default(0)
+  so             Int      @default(0)
+  era            Float?
+  whip           Float?
+  hrPer9         Float?
+  k9             Float?
+  bb9            Float?
+  xera           Float?
+  fip            Float?
+  xfip           Float?
+  source         String   @default("fangraphs_pybaseball")
+  importedAt     DateTime @default(now())
+  lastSyncedAt   DateTime?
+  syncRunId      String?
+  updatedAt      DateTime @updatedAt
+
+  @@unique([season, fangraphsId])
+  @@index([season, mlbamPlayerId])
+  @@index([season, fangraphsId])
+  @@index([season, teamAbbrev])
+  @@index([season, lastSyncedAt])
 }

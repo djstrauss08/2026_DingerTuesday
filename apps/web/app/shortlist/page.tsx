@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { OddsDisplay } from "@/components/odds-display";
 import { shortlistStore } from "@/lib/storage/shortlist";
-import { formatTimeAgo } from "@/lib/utils";
+import { format } from "date-fns";
+import { formatTimeAgo, formatCalendarDate } from "@/lib/utils";
 import {
   Bookmark,
   Trash2,
@@ -18,7 +19,6 @@ import {
   AlertCircle,
 } from "lucide-react";
 import type { ShortlistItem, OddsSnapshot } from "@/lib/types";
-import { format, parseISO } from "date-fns";
 
 async function fetchOddsForPlayer(
   playerId: string,
@@ -119,7 +119,7 @@ export default function ShortlistPage() {
             <Card key={date}>
               <CardHeader>
                 <CardTitle className="text-lg">
-                  {format(parseISO(date), "EEEE, MMMM d, yyyy")}
+                  {formatCalendarDate(date, "EEEE, MMMM d, yyyy")}
                   <Badge variant="secondary" className="ml-2">
                     {groupedByDate[date].length}
                   </Badge>
@@ -179,9 +179,10 @@ function ShortlistItemCard({
   onNoteSave: () => void;
   onNoteCancel: () => void;
 }) {
+  const statsDate = format(new Date(), "yyyy-MM-dd");
   const { data: odds, isLoading } = useQuery({
-    queryKey: ["shortlist-odds", item.playerId, item.date],
-    queryFn: () => fetchOddsForPlayer(item.playerId, item.date),
+    queryKey: ["shortlist-odds", item.playerId, statsDate],
+    queryFn: () => fetchOddsForPlayer(item.playerId, statsDate),
     staleTime: 60 * 1000,
   });
 
@@ -190,7 +191,7 @@ function ShortlistItemCard({
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <Link
-            href={`/player/${item.playerId}?date=${item.date}`}
+            href={`/player/${item.playerId}`}
             className="font-medium hover:underline"
           >
             {item.playerName}
@@ -211,11 +212,6 @@ function ShortlistItemCard({
               </span>
             )}
           </div>
-          {odds?.isStale && (
-            <Badge variant="stale" className="text-[10px]">
-              Stale
-            </Badge>
-          )}
         </div>
 
         {isEditingNote ? (
@@ -260,7 +256,7 @@ function ShortlistItemCard({
             <StickyNote className="h-4 w-4" />
           </Button>
         )}
-        <Link href={`/player/${item.playerId}?date=${item.date}`}>
+        <Link href={`/player/${item.playerId}`}>
           <Button variant="ghost" size="icon" className="h-8 w-8">
             <ExternalLink className="h-4 w-4" />
           </Button>

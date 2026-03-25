@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +37,15 @@ export function PitcherDetailPanel({
     enabled: !!pitcherId,
   });
 
+  useEffect(() => {
+    if (!pitcherId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pitcherId, onClose]);
+
   if (!pitcherId) return null;
 
   const pitcher = data?.pitcher;
@@ -47,11 +57,24 @@ export function PitcherDetailPanel({
         "flex flex-col",
         "translate-x-0 transition-transform duration-200 ease-out"
       )}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pitcher-detail-title"
+      onClick={(e) => e.stopPropagation()}
     >
-      <div className="flex items-center justify-between border-b px-4 py-3">
-        <h3 className="font-semibold">Pitcher Detail</h3>
-        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-background px-3 py-2 sm:px-4 sm:py-3">
+        <h3 id="pitcher-detail-title" className="truncate font-semibold text-sm sm:text-base">
+          Pitcher detail
+        </h3>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="shrink-0 gap-1.5 border-foreground/20 font-medium"
+          onClick={onClose}
+        >
           <X className="h-4 w-4" />
+          Close
         </Button>
       </div>
 
@@ -76,7 +99,10 @@ export function PitcherDetailPanel({
         )}
       </div>
 
-      <div className="border-t p-4">
+      <div className="shrink-0 space-y-3 border-t bg-background p-4">
+        <Button type="button" variant="secondary" className="w-full sm:hidden" onClick={onClose}>
+          Close panel
+        </Button>
         <p className="text-xs text-muted-foreground">
           Informational only. Not betting advice. Data: {pitcher?.dataSource ?? "—"}
         </p>
@@ -156,7 +182,7 @@ function PitcherDetailContent({
                       ? formatStat(s.hPer9, 2)
                       : undefined
               }
-              tooltip="ISO against, SLG against, or H/9 when Statcast unavailable"
+              tooltip="Uses isolated power against, slugging against, or hits per nine when a finer read isn't available"
             />
           </div>
         </CardContent>

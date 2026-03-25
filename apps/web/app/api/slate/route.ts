@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchSlate } from '@/lib/stats/client';
 import { cacheService } from '@/lib/db';
+import {
+  attachTimingHeaders,
+  createTimingCollector,
+} from '@/lib/server-timing';
 import type { Game, SlateResponse } from '@/lib/types';
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const date = searchParams.get('date');
   const skipCache = searchParams.get('skipCache') === 'true';
-  const useSampleData = process.env.USE_SAMPLE_DATA === 'true';
-  
+  const collector = createTimingCollector();
+
   if (!date) {
     return NextResponse.json(
       { code: 'MISSING_DATE', message: 'Date parameter is required', source: 'bff', retryable: false },
@@ -17,17 +21,20 @@ export async function GET(request: NextRequest) {
   }
   
   try {
-    if (!skipCache && !useSampleData) {
+    if (!skipCache) {
+      const tCache = performance.now();
       const cached = await cacheService.getSlate(date);
+      collector.span('cache_slate', tCache);
       if (cached) {
-        return NextResponse.json({
-          ...cached,
-          _cached: true,
-        });
+        const headers = new Headers();
+        attachTimingHeaders(headers, collector);
+        return NextResponse.json({ ...cached, _cached: true }, { headers });
       }
     }
-    
+
+    const tFetch = performance.now();
     const data = await fetchSlate(date, skipCache);
+    collector.span('fetchSlate', tFetch);
     
     const games: Game[] = data.games.map(g => ({
       id: g.id,
@@ -55,26 +62,32 @@ export async function GET(request: NextRequest) {
       status: g.status as Game['status'],
     }));
     
-    if (!useSampleData) {
-      await cacheService.saveSlate(date, games);
-    }
-    
-    const response: SlateResponse & { _sampleData?: boolean } = {
+    const response: SlateResponse = {
       date: data.date,
       games,
       lastUpdated: data.last_updated,
-      ...(data._sampleData !== undefined && { _sampleData: data._sampleData }),
     };
-    
-    return NextResponse.json(response);
+
+    void cacheService.saveSlate(date, games).catch((err) => {
+      console.error('Background slate cache persist failed:', err);
+    });
+
+    const headers = new Headers();
+    attachTimingHeaders(headers, collector);
+    const body =
+      process.env.NODE_ENV === 'development'
+        ? { ...response, _timingMs: collector.toJson() }
+        : response;
+    return NextResponse.json(body, { headers });
   } catch (error) {
     const cached = await cacheService.getSlate(date);
     if (cached) {
-      return NextResponse.json({
-        ...cached,
-        _cached: true,
-        _stale: true,
-      });
+      const headers = new Headers();
+      attachTimingHeaders(headers, collector);
+      return NextResponse.json(
+        { ...cached, _cached: true, _stale: true },
+        { headers }
+      );
     }
     
     console.error('Failed to fetch slate:', error);

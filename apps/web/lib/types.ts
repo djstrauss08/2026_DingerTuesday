@@ -112,6 +112,17 @@ export type HitterDailyRow = {
     slg: number;
     avg: number;
   };
+
+  /** Previous MLB season baseline (e.g. 2025 when viewing 2026 slate) */
+  priorSeasonYear?: number | null;
+  priorSeasonStats?: {
+    hr: number;
+    pa: number;
+    hrPerPA: number;
+    iso: number;
+    slg: number;
+    avg: number;
+  } | null;
   
   recentStats?: {
     hr: number;
@@ -222,10 +233,32 @@ export type SlateResponse = {
   lastUpdated: string;
 };
 
+/** Where hitters table data came from (snapshot = prebuilt JSON blob). */
+export type HittersDataSource = 'snapshot' | 'cache_rows' | 'live';
+
+/** Stored in CacheEntry (`hitter_slate:v1:…`) — slow-changing table row bundle; odds omitted or null. */
+export type HitterSlateSnapshotV1 = {
+  version: 1;
+  builtAt: string;
+  /** `all` or sorted comma-separated gameIds this payload was built for */
+  gameScope: string;
+  lastStatsRefresh: string;
+  date: string;
+  hitters: HitterDailyRow[];
+};
+
 export type HittersResponse = {
   date: string;
   hitters: HitterDailyRow[];
   lastUpdated: string;
+  /** stats-service / BFF: summary loads omit prior-year, recent, splits enrichment */
+  _depth?: 'summary' | 'full';
+  _source?: HittersDataSource;
+  /** Development / STATS_TIMING: per-step ms */
+  _timingMs?: Record<string, number>;
+  _cached?: boolean;
+  _stale?: boolean;
+  _sampleData?: boolean;
 };
 
 export type PlayerResponse = {
@@ -270,6 +303,8 @@ export type PitcherRow = {
   throws: 'L' | 'R';
   isProbableStarter: boolean;
   seasonStats: PitcherSeasonStatsRow;
+  priorSeasonYear?: number | null;
+  priorSeasonStats?: PitcherSeasonStatsRow | null;
   dataSource?: string | null;
 };
 

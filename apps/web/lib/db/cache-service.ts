@@ -1,12 +1,14 @@
 import { prisma } from './client';
-import type { 
-  Game, 
-  HitterDailyRow, 
-  PlayerDetail, 
+import type {
+  Game,
+  HitterDailyRow,
+  HitterSlateSnapshotV1,
+  PlayerDetail,
   OddsSnapshot,
   SlateResponse,
   HittersResponse,
-  PlayerResponse 
+  PitchersResponse,
+  PlayerResponse,
 } from '../types';
 import { addSeconds, isBefore } from 'date-fns';
 
@@ -17,10 +19,30 @@ import { addSeconds, isBefore } from 'date-fns';
 
 const DEFAULT_TTL = {
   slate: 300,      // 5 minutes
-  hitters: 300,    // 5 minutes
+  hitters: 600,    // 10 minutes (fewer cold loads when navigating)
+  /** Prebuilt full-slate hitter JSON; long TTL — refresh via job or partial invalidation */
+  hitterSlateSnapshot: 21_600, // 6 hours
+  pitchers: 600,   // 10 minutes — JSON blob in CacheEntry
   player: 600,     // 10 minutes
   odds: 60,        // 1 minute
 };
+
+const HITTER_SNAPSHOT_PREFIX = 'hitter_slate:v1';
+
+function snapshotScopeKey(gameIds?: string[]): string {
+  return gameIds && gameIds.length > 0
+    ? [...gameIds].sort().join(',')
+    : 'all';
+}
+
+export function filterHittersByGameIds(
+  hitters: HitterDailyRow[],
+  gameIds?: string[]
+): HitterDailyRow[] {
+  if (!gameIds || gameIds.length === 0) return hitters;
+  const set = new Set(gameIds);
+  return hitters.filter((h) => set.has(h.gameId));
+}
 
 export interface CacheStats {
   hits: number;
@@ -162,23 +184,30 @@ class CacheService {
             gameId: hitter.gameId,
             gameTime: hitter.gameTime,
             bats: hitter.bats,
-            opposingPitcherId: hitter.opposingPitcher?.id,
-            opposingPitcherName: hitter.opposingPitcher?.name,
-            opposingPitcherThrows: hitter.opposingPitcher?.throws,
+            opposingPitcherId: hitter.opposingPitcher?.id ?? null,
+            opposingPitcherName: hitter.opposingPitcher?.name ?? null,
+            opposingPitcherThrows: hitter.opposingPitcher?.throws ?? null,
             seasonHr: hitter.seasonStats.hr,
             seasonPa: hitter.seasonStats.pa,
             seasonHrPerPa: hitter.seasonStats.hrPerPA,
             seasonIso: hitter.seasonStats.iso,
             seasonSlg: hitter.seasonStats.slg,
             seasonAvg: hitter.seasonStats.avg,
-            recentHr: hitter.recentStats?.hr,
-            recentPa: hitter.recentStats?.pa,
-            recentHrPerPa: hitter.recentStats?.hrPerPA,
-            recentIso: hitter.recentStats?.iso,
-            recentDays: hitter.recentStats?.days,
-            splitIsoVsHand: hitter.splitIsoVsHand,
+            priorSeasonYear: hitter.priorSeasonYear ?? null,
+            priorSeasonHr: hitter.priorSeasonStats?.hr ?? null,
+            priorSeasonPa: hitter.priorSeasonStats?.pa ?? null,
+            priorSeasonHrPerPa: hitter.priorSeasonStats?.hrPerPA ?? null,
+            priorSeasonIso: hitter.priorSeasonStats?.iso ?? null,
+            priorSeasonSlg: hitter.priorSeasonStats?.slg ?? null,
+            priorSeasonAvg: hitter.priorSeasonStats?.avg ?? null,
+            recentHr: hitter.recentStats?.hr ?? null,
+            recentPa: hitter.recentStats?.pa ?? null,
+            recentHrPerPa: hitter.recentStats?.hrPerPA ?? null,
+            recentIso: hitter.recentStats?.iso ?? null,
+            recentDays: hitter.recentStats?.days ?? null,
+            splitIsoVsHand: hitter.splitIsoVsHand ?? null,
             venueName: hitter.venue.name,
-            venueParkFactor: hitter.venue.parkFactor,
+            venueParkFactor: hitter.venue.parkFactor ?? null,
             expiresAt,
           },
           update: {
@@ -192,23 +221,30 @@ class CacheService {
             gameId: hitter.gameId,
             gameTime: hitter.gameTime,
             bats: hitter.bats,
-            opposingPitcherId: hitter.opposingPitcher?.id,
-            opposingPitcherName: hitter.opposingPitcher?.name,
-            opposingPitcherThrows: hitter.opposingPitcher?.throws,
+            opposingPitcherId: hitter.opposingPitcher?.id ?? null,
+            opposingPitcherName: hitter.opposingPitcher?.name ?? null,
+            opposingPitcherThrows: hitter.opposingPitcher?.throws ?? null,
             seasonHr: hitter.seasonStats.hr,
             seasonPa: hitter.seasonStats.pa,
             seasonHrPerPa: hitter.seasonStats.hrPerPA,
             seasonIso: hitter.seasonStats.iso,
             seasonSlg: hitter.seasonStats.slg,
             seasonAvg: hitter.seasonStats.avg,
-            recentHr: hitter.recentStats?.hr,
-            recentPa: hitter.recentStats?.pa,
-            recentHrPerPa: hitter.recentStats?.hrPerPA,
-            recentIso: hitter.recentStats?.iso,
-            recentDays: hitter.recentStats?.days,
-            splitIsoVsHand: hitter.splitIsoVsHand,
+            priorSeasonYear: hitter.priorSeasonYear ?? null,
+            priorSeasonHr: hitter.priorSeasonStats?.hr ?? null,
+            priorSeasonPa: hitter.priorSeasonStats?.pa ?? null,
+            priorSeasonHrPerPa: hitter.priorSeasonStats?.hrPerPA ?? null,
+            priorSeasonIso: hitter.priorSeasonStats?.iso ?? null,
+            priorSeasonSlg: hitter.priorSeasonStats?.slg ?? null,
+            priorSeasonAvg: hitter.priorSeasonStats?.avg ?? null,
+            recentHr: hitter.recentStats?.hr ?? null,
+            recentPa: hitter.recentStats?.pa ?? null,
+            recentHrPerPa: hitter.recentStats?.hrPerPA ?? null,
+            recentIso: hitter.recentStats?.iso ?? null,
+            recentDays: hitter.recentStats?.days ?? null,
+            splitIsoVsHand: hitter.splitIsoVsHand ?? null,
             venueName: hitter.venue.name,
-            venueParkFactor: hitter.venue.parkFactor,
+            venueParkFactor: hitter.venue.parkFactor ?? null,
             fetchedAt: new Date(),
             expiresAt,
           },
@@ -217,6 +253,368 @@ class CacheService {
     });
 
     await this.updateSystemStats({ lastHittersRefresh: new Date() });
+  }
+
+  private hitterSlateSnapshotKey(date: string, scope: string): string {
+    return `${HITTER_SNAPSHOT_PREFIX}:${date}:${scope}`;
+  }
+
+  /**
+   * Prebuilt hitter table payload (one CacheEntry read). Try exact game scope,
+   * then fall back to full-slate snapshot filtered to requested games.
+   */
+  async getHitterSlateSnapshot(
+    date: string,
+    gameIds?: string[]
+  ): Promise<HittersResponse | null> {
+    const sortedScope = snapshotScopeKey(gameIds);
+    const load = async (scope: string): Promise<HitterSlateSnapshotV1 | null> => {
+      const entry = await prisma.cacheEntry.findUnique({
+        where: { key: this.hitterSlateSnapshotKey(date, scope) },
+      });
+      if (!entry || isBefore(entry.expiresAt, new Date())) return null;
+      try {
+        return JSON.parse(entry.data) as HitterSlateSnapshotV1;
+      } catch {
+        return null;
+      }
+    };
+
+    let wrapped = await load(sortedScope);
+    let filteredFromAll = false;
+    if (!wrapped && sortedScope !== 'all') {
+      wrapped = await load('all');
+      filteredFromAll = !!wrapped;
+    }
+    if (!wrapped) {
+      this.stats.misses++;
+      return null;
+    }
+
+    let hitters = wrapped.hitters.map((h) => ({ ...h, odds: h.odds ?? null }));
+    if (filteredFromAll && gameIds?.length) {
+      hitters = filterHittersByGameIds(hitters, gameIds);
+    }
+    if (hitters.length === 0) {
+      this.stats.misses++;
+      return null;
+    }
+
+    this.stats.hits++;
+    return {
+      date: wrapped.date,
+      hitters,
+      lastUpdated: wrapped.lastStatsRefresh,
+    };
+  }
+
+  private async loadHitterSlateSnapshotV1Fresh(
+    date: string,
+    scope: string
+  ): Promise<HitterSlateSnapshotV1 | null> {
+    const entry = await prisma.cacheEntry.findUnique({
+      where: { key: this.hitterSlateSnapshotKey(date, scope) },
+    });
+    if (!entry || isBefore(entry.expiresAt, new Date())) return null;
+    try {
+      return JSON.parse(entry.data) as HitterSlateSnapshotV1;
+    } catch {
+      return null;
+    }
+  }
+
+  private async putHitterSlateSnapshotPayload(
+    payload: HitterSlateSnapshotV1,
+    ttlSeconds = DEFAULT_TTL.hitterSlateSnapshot
+  ): Promise<void> {
+    const expiresAt = addSeconds(new Date(), ttlSeconds);
+    const key = this.hitterSlateSnapshotKey(payload.date, payload.gameScope);
+    await prisma.cacheEntry.upsert({
+      where: { key },
+      create: {
+        key,
+        data: JSON.stringify(payload),
+        source: 'hitter-slate-snapshot-v1',
+        ttlSeconds,
+        expiresAt,
+      },
+      update: {
+        data: JSON.stringify(payload),
+        ttlSeconds,
+        expiresAt,
+        fetchedAt: new Date(),
+      },
+    });
+  }
+
+  async saveHitterSlateSnapshot(
+    date: string,
+    gameIds: string[] | undefined,
+    hitters: HitterDailyRow[],
+    lastStatsRefresh: string,
+    ttlSeconds = DEFAULT_TTL.hitterSlateSnapshot
+  ): Promise<void> {
+    const scope = snapshotScopeKey(gameIds);
+    const builtAt = new Date().toISOString();
+    const payload: HitterSlateSnapshotV1 = {
+      version: 1,
+      builtAt,
+      gameScope: scope,
+      lastStatsRefresh,
+      date,
+      hitters: hitters.map((h) => ({ ...h, odds: null })),
+    };
+    await this.putHitterSlateSnapshotPayload(payload, ttlSeconds);
+  }
+
+  /**
+   * Drop scoped snapshot keys (not `all`) so clients re-resolve from merged `all` blob.
+   */
+  async invalidateHitterSlateSnapshotScopedKeysForDate(date: string): Promise<void> {
+    const entries = await prisma.cacheEntry.findMany({
+      where: { key: { startsWith: `${HITTER_SNAPSHOT_PREFIX}:${date}:` } },
+      select: { key: true },
+    });
+    /** Keys are hitter_slate:v1:{date}:{scope} — full-slate blob ends with `:all` */
+    const scoped = entries.filter((e) => !e.key.endsWith(':all'));
+    if (scoped.length === 0) return;
+    await prisma.cacheEntry.deleteMany({
+      where: { key: { in: scoped.map((s) => s.key) } },
+    });
+  }
+
+  /**
+   * Replace hitters for specific games inside the full-slate snapshot (probable SP / lineup change).
+   * If no `all` snapshot exists yet, writes a scope-only blob for those games.
+   */
+  async mergeGamesIntoHitterSlateSnapshot(
+    date: string,
+    gameIds: string[],
+    replacementHitters: HitterDailyRow[],
+    lastStatsRefresh: string
+  ): Promise<{ mergedIntoAll: boolean }> {
+    if (!gameIds.length) {
+      return { mergedIntoAll: false };
+    }
+    const gameSet = new Set(gameIds);
+    const base = await this.loadHitterSlateSnapshotV1Fresh(date, 'all');
+    const normalizedNew = replacementHitters.map((h) => ({ ...h, odds: null as null }));
+
+    if (!base) {
+      await this.saveHitterSlateSnapshot(
+        date,
+        gameIds,
+        replacementHitters,
+        lastStatsRefresh
+      );
+      return { mergedIntoAll: false };
+    }
+
+    const kept = base.hitters.filter((h) => !gameSet.has(h.gameId));
+    const payload: HitterSlateSnapshotV1 = {
+      ...base,
+      builtAt: new Date().toISOString(),
+      gameScope: 'all',
+      lastStatsRefresh,
+      hitters: [...kept, ...normalizedNew],
+    };
+    await this.putHitterSlateSnapshotPayload(payload);
+    await this.invalidateHitterSlateSnapshotScopedKeysForDate(date);
+    return { mergedIntoAll: true };
+  }
+
+  /** Remove normalized rows for a game before partial refresh (lineup change). */
+  async deleteCachedHittersForGames(date: string, gameIds: string[]): Promise<void> {
+    if (!gameIds.length) return;
+    await prisma.cachedHitter.deleteMany({
+      where: { date, gameId: { in: gameIds } },
+    });
+  }
+
+  async getHitterSlateSnapshotStale(
+    date: string,
+    gameIds?: string[]
+  ): Promise<HittersResponse | null> {
+    const sortedScope = snapshotScopeKey(gameIds);
+    const load = async (scope: string): Promise<HitterSlateSnapshotV1 | null> => {
+      const entry = await prisma.cacheEntry.findUnique({
+        where: { key: this.hitterSlateSnapshotKey(date, scope) },
+      });
+      if (!entry) return null;
+      try {
+        return JSON.parse(entry.data) as HitterSlateSnapshotV1;
+      } catch {
+        return null;
+      }
+    };
+    let wrapped = await load(sortedScope);
+    let filteredFromAll = false;
+    if (!wrapped && sortedScope !== 'all') {
+      wrapped = await load('all');
+      filteredFromAll = !!wrapped;
+    }
+    if (!wrapped) return null;
+    let hitters = wrapped.hitters.map((h) => ({ ...h, odds: h.odds ?? null }));
+    if (filteredFromAll && gameIds?.length) {
+      hitters = filterHittersByGameIds(hitters, gameIds);
+    }
+    if (hitters.length === 0) return null;
+    return {
+      date: wrapped.date,
+      hitters,
+      lastUpdated: wrapped.lastStatsRefresh,
+    };
+  }
+
+  async invalidateHitterSlateSnapshotsForDate(date: string): Promise<void> {
+    await prisma.cacheEntry.deleteMany({
+      where: { key: { startsWith: `${HITTER_SNAPSHOT_PREFIX}:${date}:` } },
+    });
+  }
+
+  // Pitchers list (full BFF response as JSON — avoids repeated stats-service work)
+
+  private pitchersCacheKey(date: string, gameIds?: string[]): string {
+    const g =
+      gameIds && gameIds.length > 0 ? [...gameIds].sort().join(',') : 'all';
+    return `bff:pitchers:${date}:${g}`;
+  }
+
+  async getPitchers(
+    date: string,
+    gameIds?: string[]
+  ): Promise<(PitchersResponse & { _sampleData?: boolean }) | null> {
+    const entry = await prisma.cacheEntry.findUnique({
+      where: { key: this.pitchersCacheKey(date, gameIds) },
+    });
+    if (!entry || isBefore(entry.expiresAt, new Date())) {
+      this.stats.misses++;
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(entry.data) as PitchersResponse & {
+        _sampleData?: boolean;
+      };
+      this.stats.hits++;
+      return parsed;
+    } catch {
+      this.stats.misses++;
+      return null;
+    }
+  }
+
+  /** Last good payload even if TTL expired (error fallback). */
+  async getPitchersStale(
+    date: string,
+    gameIds?: string[]
+  ): Promise<(PitchersResponse & { _sampleData?: boolean }) | null> {
+    const entry = await prisma.cacheEntry.findUnique({
+      where: { key: this.pitchersCacheKey(date, gameIds) },
+    });
+    if (!entry) return null;
+    try {
+      return JSON.parse(entry.data) as PitchersResponse & {
+        _sampleData?: boolean;
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  private hittersSummaryKey(date: string, gameIds?: string[]): string {
+    const g =
+      gameIds && gameIds.length > 0 ? [...gameIds].sort().join(',') : 'all';
+    return `bff:hitters:summary:${date}:${g}`;
+  }
+
+  /** JSON blob cache for fast summary hitters (matches BFF HittersResponse shape). */
+  async getHittersSummary(
+    date: string,
+    gameIds?: string[]
+  ): Promise<HittersResponse | null> {
+    const entry = await prisma.cacheEntry.findUnique({
+      where: { key: this.hittersSummaryKey(date, gameIds) },
+    });
+    if (!entry || isBefore(entry.expiresAt, new Date())) {
+      this.stats.misses++;
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(entry.data) as HittersResponse;
+      this.stats.hits++;
+      return parsed;
+    } catch {
+      this.stats.misses++;
+      return null;
+    }
+  }
+
+  async saveHittersSummary(
+    date: string,
+    gameIds: string[] | undefined,
+    payload: HittersResponse,
+    ttlSeconds = DEFAULT_TTL.hitters
+  ): Promise<void> {
+    const expiresAt = addSeconds(new Date(), ttlSeconds);
+    const key = this.hittersSummaryKey(date, gameIds);
+    await prisma.cacheEntry.upsert({
+      where: { key },
+      create: {
+        key,
+        data: JSON.stringify(payload),
+        source: 'bff-hitters-summary',
+        ttlSeconds,
+        expiresAt,
+      },
+      update: {
+        data: JSON.stringify(payload),
+        ttlSeconds,
+        expiresAt,
+        fetchedAt: new Date(),
+      },
+    });
+  }
+
+  /** Expired summary payload for error fallback. */
+  async getHittersSummaryStale(
+    date: string,
+    gameIds?: string[]
+  ): Promise<HittersResponse | null> {
+    const entry = await prisma.cacheEntry.findUnique({
+      where: { key: this.hittersSummaryKey(date, gameIds) },
+    });
+    if (!entry) return null;
+    try {
+      return JSON.parse(entry.data) as HittersResponse;
+    } catch {
+      return null;
+    }
+  }
+
+  async savePitchers(
+    date: string,
+    gameIds: string[] | undefined,
+    payload: PitchersResponse & { _sampleData?: boolean },
+    ttlSeconds = DEFAULT_TTL.pitchers
+  ): Promise<void> {
+    const expiresAt = addSeconds(new Date(), ttlSeconds);
+    const key = this.pitchersCacheKey(date, gameIds);
+    await prisma.cacheEntry.upsert({
+      where: { key },
+      create: {
+        key,
+        data: JSON.stringify(payload),
+        source: 'bff-pitchers',
+        ttlSeconds,
+        expiresAt,
+      },
+      update: {
+        data: JSON.stringify(payload),
+        ttlSeconds,
+        expiresAt,
+        fetchedAt: new Date(),
+      },
+    });
   }
 
   // Odds snapshot caching
@@ -391,6 +789,15 @@ class CacheService {
       prisma.cachedHitter.deleteMany({ where: { date } }),
       prisma.cachedGame.deleteMany({ where: { date } }),
       prisma.cachedPlayerDetail.deleteMany({ where: { date } }),
+      prisma.cacheEntry.deleteMany({
+        where: {
+          OR: [
+            { key: { startsWith: `bff:pitchers:${date}:` } },
+            { key: { startsWith: `bff:hitters:summary:${date}:` } },
+            { key: { startsWith: `${HITTER_SNAPSHOT_PREFIX}:${date}:` } },
+          ],
+        },
+      }),
     ]);
   }
 
@@ -510,6 +917,18 @@ class CacheService {
         slg: cached.seasonSlg,
         avg: cached.seasonAvg,
       },
+      priorSeasonYear: cached.priorSeasonYear ?? null,
+      priorSeasonStats:
+        cached.priorSeasonYear != null && cached.priorSeasonPa != null
+          ? {
+              hr: cached.priorSeasonHr ?? 0,
+              pa: cached.priorSeasonPa,
+              hrPerPA: cached.priorSeasonHrPerPa ?? 0,
+              iso: cached.priorSeasonIso ?? 0,
+              slg: cached.priorSeasonSlg ?? 0,
+              avg: cached.priorSeasonAvg ?? 0,
+            }
+          : null,
       recentStats: cached.recentHr !== null ? {
         hr: cached.recentHr,
         pa: cached.recentPa,

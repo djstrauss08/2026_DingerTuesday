@@ -49,6 +49,42 @@ class SlateResponse(BaseModel):
     model_config = {"populate_by_name": True}
 
 
+class BatterStatcastMetrics(BaseModel):
+    """Statcast batted-ball + expected stats (Savant leaderboards, season to date)."""
+
+    season_year: int
+    player_id: str
+    avg_exit_velocity: Optional[float] = None
+    max_exit_velocity: Optional[float] = None
+    sweet_spot_pct: Optional[float] = None
+    hard_hit_pct: Optional[float] = None
+    barrels: Optional[int] = None
+    barrel_pct: Optional[float] = None
+    barrel_pa_pct: Optional[float] = None
+    xba: Optional[float] = None
+    xslg: Optional[float] = None
+    xwoba: Optional[float] = None
+    expected_bip: Optional[int] = None
+
+
+class PitcherStatcastMetrics(BaseModel):
+    """Statcast contact quality allowed + expected stats (Savant, season to date)."""
+
+    season_year: int
+    player_id: str
+    avg_exit_velocity_allowed: Optional[float] = None
+    max_exit_velocity_allowed: Optional[float] = None
+    sweet_spot_pct_allowed: Optional[float] = None
+    hard_hit_pct_allowed: Optional[float] = None
+    barrels_allowed: Optional[int] = None
+    barrel_pct_allowed: Optional[float] = None
+    barrel_pa_pct_allowed: Optional[float] = None
+    xba_allowed: Optional[float] = None
+    xslg_allowed: Optional[float] = None
+    xwoba_allowed: Optional[float] = None
+    xera: Optional[float] = None
+
+
 class HitterSeasonStats(BaseModel):
     games_played: int = 0
     plate_appearances: int = 0
@@ -110,10 +146,14 @@ class HitterRow(BaseModel):
     bats: Literal['L', 'R', 'S']
     opposing_pitcher: Optional[Pitcher] = None
     season_stats: HitterSeasonStats
+    prior_season_year: Optional[int] = None
+    prior_season_stats: Optional[HitterSeasonStats] = None
     recent_stats: Optional[HitterRecentStats] = None
     split_iso_vs_hand: Optional[float] = None
     venue_name: str
     venue_park_factor: Optional[float] = None
+    statcast: Optional[BatterStatcastMetrics] = None
+    prior_statcast: Optional[BatterStatcastMetrics] = None
 
 
 class PlayersResponse(BaseModel):
@@ -121,6 +161,10 @@ class PlayersResponse(BaseModel):
     hitters: list[HitterRow]
     last_updated: str
     sample_data: Optional[bool] = Field(None, serialization_alias="_sampleData")
+    depth: Optional[Literal["summary", "full"]] = Field(
+        None, serialization_alias="_depth"
+    )
+    timing_ms: Optional[dict[str, float]] = Field(None, serialization_alias="_timingMs")
 
     model_config = {"populate_by_name": True}
 
@@ -133,11 +177,15 @@ class PlayerDetail(BaseModel):
     venue: Optional[Venue] = None
     opposing_pitcher: Optional[Pitcher] = None
     season_stats: HitterSeasonStats
+    prior_season_year: Optional[int] = None
+    prior_season_stats: Optional[HitterSeasonStats] = None
     recent_stats: Optional[HitterRecentStats] = None
     splits: Optional[HitterSplitStats] = None
     career_vs_pitcher_pa: Optional[int] = None
     career_vs_pitcher_hr: Optional[int] = None
     career_vs_pitcher_avg: Optional[float] = None
+    statcast: Optional[BatterStatcastMetrics] = None
+    prior_statcast: Optional[BatterStatcastMetrics] = None
 
 
 class PlayerDetailResponse(BaseModel):
@@ -153,7 +201,11 @@ class HealthResponse(BaseModel):
     mlb_api_available: bool
     cache_entries: int
     uptime_seconds: float
-    use_sample_data: bool = False  # True when USE_SAMPLE_DATA env is set (sample vs real data)
+    use_sample_data: bool = False  # Retained for API compatibility; always false (no sample stats)
+    savant_leaderboards_available: bool = False  # Baseball Savant CSV leaderboards reachable
+    season_archive_database_configured: bool = False
+    season_stats_api_fallback: str = "if_missing"
+    active_season: Optional[str] = None
 
 
 # Pitcher Targeting Types
@@ -209,7 +261,11 @@ class PitcherRow(BaseModel):
     throws: Literal['L', 'R']
     is_probable_starter: bool = True
     season_stats: PitcherSeasonStats
+    prior_season_year: Optional[int] = None
+    prior_season_stats: Optional[PitcherSeasonStats] = None
     data_source: Optional[str] = None
+    statcast: Optional[PitcherStatcastMetrics] = None
+    prior_statcast: Optional[PitcherStatcastMetrics] = None
 
 
 class PitcherDetail(BaseModel):
@@ -224,9 +280,13 @@ class PitcherDetail(BaseModel):
     venue: Optional[Venue] = None
     is_probable_starter: bool = True
     season_stats: PitcherSeasonStats
+    prior_season_year: Optional[int] = None
+    prior_season_stats: Optional[PitcherSeasonStats] = None
     splits: Optional[PitcherSplits] = None
     recent_form: Optional[PitcherRecentForm] = None
     data_source: Optional[str] = None
+    statcast: Optional[PitcherStatcastMetrics] = None
+    prior_statcast: Optional[PitcherStatcastMetrics] = None
 
 
 class PitchersResponse(BaseModel):

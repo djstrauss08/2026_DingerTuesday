@@ -14,7 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { FunDataLoader } from "@/components/fun-data-loader";
 import {
   Tooltip,
   TooltipContent,
@@ -46,6 +46,10 @@ export function PitchersTable({
   date,
   onRowClick,
 }: PitchersTableProps) {
+  const baselineYear = useMemo(() => {
+    const y = parseInt(date.slice(0, 4), 10);
+    return Number.isFinite(y) ? y - 1 : null;
+  }, [date]);
   const [sorting, setSorting] = useState<SortingState>([
     { id: "attackScore", desc: true },
   ]);
@@ -182,6 +186,67 @@ export function PitchersTable({
         size: 60,
       },
       {
+        id: "priorEra",
+        accessorFn: (row) => row.priorSeasonStats?.era ?? -1,
+        header: ({ column }) => (
+          <SortableHeader column={column}>
+            <span className="inline-flex flex-col items-start leading-tight">
+              <span>Prev ERA</span>
+              {baselineYear != null && (
+                <span className="text-[10px] font-normal text-muted-foreground">
+                  {baselineYear}
+                </span>
+              )}
+            </span>
+          </SortableHeader>
+        ),
+        cell: ({ row }) => {
+          const p = row.original.priorSeasonStats;
+          if (!p || p.era == null) {
+            return <span className="text-muted-foreground">—</span>;
+          }
+          return (
+            <span className="font-mono text-sm text-muted-foreground">
+              {formatStat(p.era, 2)}
+            </span>
+          );
+        },
+        size: 68,
+      },
+      {
+        id: "priorHr9",
+        accessorFn: (row) => row.priorSeasonStats?.hrPer9 ?? -1,
+        header: ({ column }) => (
+          <SortableHeader column={column}>
+            <span className="inline-flex flex-col items-start leading-tight">
+              <span>Prev HR/9</span>
+              {baselineYear != null && (
+                <span className="text-[10px] font-normal text-muted-foreground">
+                  {baselineYear}
+                </span>
+              )}
+            </span>
+          </SortableHeader>
+        ),
+        cell: ({ row }) => {
+          const p = row.original.priorSeasonStats;
+          if (!p || p.hrPer9 == null) {
+            return <span className="text-muted-foreground">—</span>;
+          }
+          return (
+            <span
+              className={cn(
+                "font-mono text-sm text-muted-foreground",
+                p.hrPer9 >= 1.2 && "text-amber-600 font-medium"
+              )}
+            >
+              {formatStat(p.hrPer9, 2)}
+            </span>
+          );
+        },
+        size: 72,
+      },
+      {
         id: "attackScore",
         accessorFn: (row) => attackScores.get(row?.pitcherId)?.total ?? 0,
         header: ({ column }) => (
@@ -201,7 +266,7 @@ export function PitchersTable({
         size: 90,
       },
     ],
-    [attackScores, SortableHeader]
+    [attackScores, SortableHeader, baselineYear]
   );
 
   const table = useReactTable({
@@ -219,15 +284,7 @@ export function PitchersTable({
   });
 
   if (isLoading) {
-    return (
-      <div className="space-y-3">
-        <Skeleton className="h-10 w-full" />
-        <Skeleton className="h-20 w-full" />
-        {[1, 2, 3, 4, 5].map((i) => (
-          <Skeleton key={i} className="h-14 w-full" />
-        ))}
-      </div>
-    );
+    return <FunDataLoader context="pitchers" />;
   }
 
   return (

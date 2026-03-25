@@ -1,21 +1,23 @@
 "use client";
 
-import { useMemo, useState, useCallback } from "react";
+import { useMemo, useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   useReactTable,
   getCoreRowModel,
   getSortedRowModel,
   getFilteredRowModel,
+  getPaginationRowModel,
   flexRender,
   SortingState,
   ColumnDef,
   ColumnFiltersState,
+  PaginationState,
 } from "@tanstack/react-table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { FunDataLoader } from "@/components/fun-data-loader";
 import { OddsDisplay } from "@/components/odds-display";
 import { SaveButton } from "@/components/save-button";
 import { FilterPanel } from "@/components/filter-panel";
@@ -39,6 +41,13 @@ import {
 } from "lucide-react";
 import type { HitterDailyRow } from "@/lib/types";
 
+const PAGE_SIZE = 25;
+
+/** Sort / rank key: prior-season HR, then current-season HR for rookies or missing prior. */
+function hitterRankHrKey(row: HitterDailyRow): number {
+  return row.priorSeasonStats?.hr ?? row.seasonStats.hr ?? -1;
+}
+
 type HittersTableProps = {
   hitters: HitterDailyRow[];
   isLoading?: boolean;
@@ -47,9 +56,18 @@ type HittersTableProps = {
 
 export function HittersTable({ hitters, isLoading, date }: HittersTableProps) {
   const router = useRouter();
+  const baselineYear = useMemo(() => {
+    const y = parseInt(date.slice(0, 4), 10);
+    return Number.isFinite(y) ? y - 1 : null;
+  }, [date]);
   const [sorting, setSorting] = useState<SortingState>([
-    { id: "powerScore", desc: true },
+    { id: "priorSeasonHr", desc: true },
+    { id: "playerName", desc: false },
   ]);
+  const [pagination, setPagination] = useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: PAGE_SIZE,
+  });
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
   const [showFilters, setShowFilters] = useState(false);
@@ -64,6 +82,10 @@ export function HittersTable({ hitters, isLoading, date }: HittersTableProps) {
   const filteredHitters = useMemo(() => {
     return applyFilters(hitters, filters, powerScores);
   }, [hitters, filters, powerScores]);
+
+  useEffect(() => {
+    setPagination((p) => ({ ...p, pageIndex: 0 }));
+  }, [filteredHitters.length, globalFilter, date, filters]);
 
   const SortableHeader = useCallback(
     ({
@@ -241,6 +263,71 @@ export function HittersTable({ hitters, isLoading, date }: HittersTableProps) {
         size: 70,
       },
       {
+        id: "priorSeasonHr",
+        accessorFn: (row) => hitterRankHrKey(row),
+        header: ({ column }) => (
+          <SortableHeader column={column}>
+            <span className="inline-flex flex-col items-start leading-tight">
+              <span>Prev HR</span>
+              {baselineYear != null && (
+                <span className="text-[10px] font-normal text-muted-foreground">
+                  {baselineYear}
+                </span>
+              )}
+            </span>
+          </SortableHeader>
+        ),
+        cell: ({ row }) => {
+          const p = row.original.priorSeasonStats;
+          if (p) {
+            return (
+              <span className="font-mono tabular-nums text-sm text-muted-foreground">
+                {p.hr}
+              </span>
+            );
+          }
+          const ytd = row.original.seasonStats.hr;
+          return (
+            <span
+              className="font-mono tabular-nums text-sm text-muted-foreground"
+              title="No prior-season row; sort uses current-year HR"
+            >
+              {ytd}
+              <span className="ml-1 text-[10px] font-sans font-normal opacity-70">
+                YTD
+              </span>
+            </span>
+          );
+        },
+        size: 64,
+      },
+      {
+        id: "priorIso",
+        accessorFn: (row) => row.priorSeasonStats?.iso ?? -1,
+        header: ({ column }) => (
+          <SortableHeader column={column}>
+            <span className="inline-flex flex-col items-start leading-tight">
+              <span>Prev ISO</span>
+              {baselineYear != null && (
+                <span className="text-[10px] font-normal text-muted-foreground">
+                  {baselineYear}
+                </span>
+              )}
+            </span>
+          </SortableHeader>
+        ),
+        cell: ({ row }) => {
+          const p = row.original.priorSeasonStats;
+          if (!p) return <span className="text-muted-foreground">—</span>;
+          return (
+            <span className="font-mono tabular-nums text-sm text-muted-foreground">
+              {formatStat(p.iso, 3)}
+            </span>
+          );
+        },
+        size: 72,
+      },
+      {
         id: "recentHr",
         accessorFn: (row) => row.recentStats?.hr ?? -1,
         header: ({ column }) => (
@@ -299,7 +386,7 @@ export function HittersTable({ hitters, isLoading, date }: HittersTableProps) {
         enableSorting: false,
       },
     ],
-    [date, powerScores, SortableHeader]
+    [date, powerScores, SortableHeader, baselineYear]
   );
 
   const table = useReactTable({
@@ -309,29 +396,25 @@ export function HittersTable({ hitters, isLoading, date }: HittersTableProps) {
       sorting,
       columnFilters,
       globalFilter,
+      pagination,
     },
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     onGlobalFilterChange: setGlobalFilter,
+    onPaginationChange: setPagination,
     getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    enableMultiSort: true,
   });
 
   const handleRowClick = (playerId: string) => {
-    router.push(`/player/${playerId}?date=${date}`);
+    router.push(`/player/${playerId}`);
   };
 
   if (isLoading) {
-    return (
-      <div className="space-y-3">
-        <Skeleton className="h-10 w-full" />
-        <Skeleton className="h-20 w-full" />
-        {[1, 2, 3, 4, 5].map((i) => (
-          <Skeleton key={i} className="h-14 w-full" />
-        ))}
-      </div>
-    );
+    return <FunDataLoader context="hitters" />;
   }
 
   return (
@@ -385,7 +468,7 @@ export function HittersTable({ hitters, isLoading, date }: HittersTableProps) {
             activePreset={activePreset}
             onPresetSelect={setActivePreset}
             hitterCount={hitters.length}
-            filteredCount={table.getRowModel().rows.length}
+            filteredCount={filteredHitters.length}
           />
         </div>
       )}
@@ -448,9 +531,52 @@ export function HittersTable({ hitters, isLoading, date }: HittersTableProps) {
         </div>
       </div>
 
+      {filteredHitters.length > PAGE_SIZE && (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border bg-muted/30 px-3 py-2.5">
+          <p className="text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">
+              Page {pagination.pageIndex + 1} of {Math.max(1, table.getPageCount())}
+            </span>
+            <span className="mx-2 hidden sm:inline">·</span>
+            <span className="block sm:inline mt-1 sm:mt-0">
+              {table.getRowModel().rows.length} on this page · {filteredHitters.length}{" "}
+              match filters · {hitters.length} on slate
+            </span>
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => table.previousPage()}
+              disabled={!table.getCanPreviousPage()}
+            >
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => table.nextPage()}
+              disabled={!table.getCanNextPage()}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
+
       {!showFilters && (
         <div className="text-sm text-muted-foreground">
-          Showing {table.getRowModel().rows.length} of {hitters.length} hitters
+          {table.getPageCount() <= 1 ? (
+            <>
+              Showing all {filteredHitters.length} of {hitters.length} hitters (after filters).
+              Default order: prior-season HR (YTD when prior is missing).
+            </>
+          ) : (
+            <>
+              {PAGE_SIZE} per page · default order: prior-season HR · use column headers to
+              re-sort
+            </>
+          )}
         </div>
       )}
     </div>

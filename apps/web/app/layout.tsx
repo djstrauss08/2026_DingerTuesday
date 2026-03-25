@@ -4,7 +4,6 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
-import { SampleDataBanner } from "@/components/sample-data-banner";
 import { ComingSoon } from "@/components/coming-soon";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
@@ -30,7 +29,6 @@ export default function RootLayout({
           ) : (
             <div className="min-h-screen flex flex-col">
               <Header />
-              <SampleDataBanner />
               <main className="flex-1">{children}</main>
               <Footer />
             </div>

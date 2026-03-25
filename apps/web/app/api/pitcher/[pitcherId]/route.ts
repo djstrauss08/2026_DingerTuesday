@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchPitcherDetail } from '@/lib/stats/client';
 import type { PitcherDetailResponse, PitcherDetail as PitcherDetailType } from '@/lib/types';
+import { pickStatNumber } from '@/lib/utils';
 
 function toPitcherDetail(raw: {
   pitcher_id: string;
@@ -12,7 +13,7 @@ function toPitcherDetail(raw: {
   throws: 'L' | 'R';
   venue?: { id: string; name: string; park_factor: number | null };
   is_probable_starter: boolean;
-  season_stats: Record<string, number | undefined | null>;
+  season_stats: Record<string, unknown>;
   splits?: {
     vs_lhb_hr?: number;
     vs_lhb_iso?: number;
@@ -53,21 +54,23 @@ function toPitcherDetail(raw: {
       : null,
     isProbableStarter: raw.is_probable_starter,
     seasonStats: {
-      inningsPitched: ss.innings_pitched ?? null,
-      era: ss.era ?? null,
-      homeRuns: ss.home_runs ?? null,
-      hrPer9: ss.hr_per_9 ?? null,
-      strikeouts: ss.strikeouts ?? null,
-      kPer9: ss.k_per_9 ?? null,
-      kPct: ss.k_pct ?? null,
-      walks: ss.walks ?? null,
-      bbPer9: ss.bb_per_9 ?? null,
-      bbPct: ss.bb_pct ?? null,
-      groundBallPct: ss.ground_ball_pct ?? null,
-      hits: ss.hits ?? null,
-      hPer9: ss.h_per_9 ?? null,
-      slgAgainst: ss.slg_against ?? null,
-      isoAgainst: ss.iso_against ?? null,
+      inningsPitched: pickStatNumber(ss, 'innings_pitched') ?? null,
+      era:
+        pickStatNumber(ss, 'era', 'earned_run_avg', 'earnedRunAvg', 'earned_run_average') ??
+        null,
+      homeRuns: pickStatNumber(ss, 'home_runs') ?? null,
+      hrPer9: pickStatNumber(ss, 'hr_per_9') ?? null,
+      strikeouts: pickStatNumber(ss, 'strikeouts') ?? null,
+      kPer9: pickStatNumber(ss, 'k_per_9') ?? null,
+      kPct: pickStatNumber(ss, 'k_pct') ?? null,
+      walks: pickStatNumber(ss, 'walks') ?? null,
+      bbPer9: pickStatNumber(ss, 'bb_per_9') ?? null,
+      bbPct: pickStatNumber(ss, 'bb_pct') ?? null,
+      groundBallPct: pickStatNumber(ss, 'ground_ball_pct') ?? null,
+      hits: pickStatNumber(ss, 'hits') ?? null,
+      hPer9: pickStatNumber(ss, 'h_per_9') ?? null,
+      slgAgainst: pickStatNumber(ss, 'slg_against') ?? null,
+      isoAgainst: pickStatNumber(ss, 'iso_against') ?? null,
     },
     splits: splits
       ? {
@@ -82,15 +85,19 @@ function toPitcherDetail(raw: {
         }
       : null,
     recentForm: rf
-      ? {
-          games: rf.games,
-          inningsPitched: rf.innings_pitched ?? null,
-          era: rf.era ?? null,
-          homeRuns: rf.home_runs ?? null,
-          kPer9: rf.k_per_9 ?? null,
-          bbPer9: rf.bb_per_9 ?? null,
-          kPerBb: rf.k_per_bb ?? null,
-        }
+      ? (() => {
+          const r = rf as Record<string, unknown>;
+          return {
+            games: rf.games,
+            inningsPitched: pickStatNumber(r, 'innings_pitched') ?? null,
+            era:
+              pickStatNumber(r, 'era', 'earned_run_avg', 'earnedRunAvg') ?? null,
+            homeRuns: pickStatNumber(r, 'home_runs') ?? null,
+            kPer9: pickStatNumber(r, 'k_per_9') ?? null,
+            bbPer9: pickStatNumber(r, 'bb_per_9') ?? null,
+            kPerBb: pickStatNumber(r, 'k_per_bb') ?? null,
+          };
+        })()
       : null,
     dataSource: raw.data_source ?? null,
   };
@@ -115,10 +122,9 @@ export async function GET(
     const data = await fetchPitcherDetail(pitcherId, date);
     const pitcher = toPitcherDetail(data.pitcher);
 
-    const response: PitcherDetailResponse & { _sampleData?: boolean } = {
+    const response: PitcherDetailResponse = {
       pitcher,
       lastUpdated: data.last_updated,
-      ...(data._sampleData !== undefined && { _sampleData: data._sampleData }),
     };
 
     return NextResponse.json(response);

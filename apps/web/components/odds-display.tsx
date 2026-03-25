@@ -18,7 +18,7 @@ export function OddsDisplay({
     );
   }
 
-  const { best, isStale, movement, lastUpdated, books } = odds;
+  const { best, movement, lastUpdated, books } = odds;
 
   const MovementIcon =
     movement?.direction === "UP"
@@ -37,16 +37,9 @@ export function OddsDisplay({
   if (compact) {
     return (
       <div className="flex items-center gap-1.5">
-        <span
-          className={`font-mono font-medium tabular-nums ${isStale ? "text-muted-foreground" : ""}`}
-        >
+        <span className="font-mono font-medium tabular-nums">
           {formatOdds(best.priceAmerican)}
         </span>
-        {isStale && (
-          <Badge variant="stale" className="text-[10px] px-1 py-0">
-            Stale
-          </Badge>
-        )}
         {movement && movement.direction !== "FLAT" && (
           <MovementIcon className={`h-3 w-3 ${movementColor}`} />
         )}
@@ -57,9 +50,7 @@ export function OddsDisplay({
   return (
     <div className="space-y-1">
       <div className="flex items-center gap-2">
-        <span
-          className={`text-lg font-mono font-bold tabular-nums ${isStale ? "text-muted-foreground" : ""}`}
-        >
+        <span className="text-lg font-mono font-bold tabular-nums">
           {formatOdds(best.priceAmerican)}
         </span>
         {movement && movement.direction !== "FLAT" && (
@@ -70,7 +61,6 @@ export function OddsDisplay({
             </span>
           </div>
         )}
-        {isStale && <Badge variant="stale">Stale</Badge>}
       </div>
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <span className="capitalize">{best.book}</span>

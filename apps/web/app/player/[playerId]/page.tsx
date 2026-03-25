@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -33,8 +32,7 @@ export default function PlayerPage({
 }: {
   params: { playerId: string };
 }) {
-  const searchParams = useSearchParams();
-  const date = searchParams.get("date") || format(new Date(), "yyyy-MM-dd");
+  const date = format(new Date(), "yyyy-MM-dd");
   const { playerId } = params;
 
   const { data, isLoading, error, refetch } = useQuery({

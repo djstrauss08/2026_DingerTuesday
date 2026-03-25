@@ -4,10 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "concurrently \"npm run dev:stats\" \"npm run dev:web\"",
-    "dev:web": "npm run dev --workspace=apps/web",
-    "dev:stats": "cd apps/stats-service && USE_SAMPLE_DATA=true arch -arm64 ./venv/bin/python -m uvicorn app.main:app --reload --port 8000",
-    "build": "npm run build --workspace=apps/web",
-    "lint": "npm run lint --workspace=apps/web"
+    "dev:web": "cd apps/web && npm run dev",
+    "dev:stats": "cd apps/stats-service && arch -arm64 ./venv/bin/python -m uvicorn app.main:app --reload --port 8000",
+    "build": "cd apps/web && npm run build",
+    "lint": "cd apps/web && npm run lint"
   },
   "workspaces": [
     "apps/*",

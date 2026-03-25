@@ -47,7 +47,13 @@ class DirectStatsApiProvider(StatsProvider):
         # GET /schedule?date={date}&sportId=1
         return []
     
-    def get_hitters_for_games(self, date: str, game_ids: list[str]) -> list[HitterRow]:
+    def get_hitters_for_games(
+        self,
+        date: str,
+        game_ids: list[str],
+        *,
+        depth: str = "full",
+    ) -> list[HitterRow]:
         # TODO: Implement direct API call
         # Would need to:
         # 1. Get rosters for each team in games

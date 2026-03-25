@@ -9,35 +9,20 @@ import { GameSelector } from "@/components/game-selector";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, RefreshCw } from "lucide-react";
-import type { PitchersResponse } from "@/lib/types";
-import { format, parseISO } from "date-fns";
-
-async function fetchPitchers(
-  date: string,
-  gameIds?: string[]
-): Promise<PitchersResponse> {
-  const params = new URLSearchParams({ date });
-  if (gameIds && gameIds.length > 0) {
-    params.set("gameIds", gameIds.join(","));
-  }
-  const res = await fetch(`/api/pitchers?${params}`);
-  if (!res.ok) {
-    throw new Error("Failed to fetch pitchers");
-  }
-  return res.json();
-}
+import { fetchPitchersBff } from "@/lib/bff-client";
+import { formatCalendarDate } from "@/lib/utils";
 
 export default function PitchersPage() {
   const { selectedDate, selectedGameIds } = useDate();
   const [selectedPitcherId, setSelectedPitcherId] = useState<string | null>(null);
 
-  const { data, isLoading, error, refetch, isFetching } = useQuery({
+  const { data, isPending, error, refetch, isFetching } = useQuery({
     queryKey: ["pitchers", selectedDate, selectedGameIds],
-    queryFn: () => fetchPitchers(selectedDate, selectedGameIds),
+    queryFn: () => fetchPitchersBff(selectedDate, selectedGameIds),
     staleTime: 10 * 60 * 1000,
   });
 
-  const displayDate = format(parseISO(selectedDate), "MMMM d, yyyy");
+  const displayDate = formatCalendarDate(selectedDate, "MMMM d, yyyy");
   const pitchers = data?.pitchers ?? [];
 
   return (
@@ -99,7 +84,7 @@ export default function PitchersPage() {
             ) : (
               <PitchersTable
                 pitchers={pitchers}
-                isLoading={isLoading}
+                isLoading={isPending}
                 date={selectedDate}
                 onRowClick={setSelectedPitcherId}
               />
@@ -109,7 +94,7 @@ export default function PitchersPage() {
           {selectedPitcherId && (
             <>
               <div
-                className="fixed inset-0 z-30 bg-black/20 md:hidden"
+                className="fixed inset-0 z-30 bg-black/20"
                 onClick={() => setSelectedPitcherId(null)}
                 aria-hidden
               />

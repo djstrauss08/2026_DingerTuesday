@@ -89,6 +89,7 @@ export async function POST(request: NextRequest) {
     case 'refresh-slate':
       return handleRefreshSlate(request);
     case 'refresh-hitters':
+    case 'build-hitter-snapshot':
       return handleRefreshHitters(request);
     case 'refresh-odds':
       return handleRefreshOdds(request);
@@ -118,7 +119,8 @@ async function handleRefreshSlate(request: NextRequest) {
 
 async function handleRefreshHitters(request: NextRequest) {
   const date = request.nextUrl.searchParams.get('date');
-  const gameIds = request.nextUrl.searchParams.get('gameIds')?.split(',').filter(Boolean);
+  const gid = request.nextUrl.searchParams.get('gameIds');
+  const gameIds = gid ? gid.split(',').filter(Boolean) : undefined;
   
   if (!date) {
     return NextResponse.json({ error: 'date required' }, { status: 400 });

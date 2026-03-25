@@ -15,6 +15,8 @@ export interface RefreshResult {
   itemCount?: number;
   error?: string;
   durationMs: number;
+  /** Partial game refresh merged into full-slate snapshot (no full-day wipe). */
+  snapshotMergedIntoAll?: boolean;
 }
 
 export interface RefreshAllResult {
@@ -75,11 +77,29 @@ export async function refreshSlate(date: string): Promise<RefreshResult> {
   }
 }
 
-export async function refreshHitters(date: string, gameIds?: string[]): Promise<RefreshResult> {
+export async function refreshHitters(
+  date: string,
+  gameIds?: string[],
+  options?: { skipSlate?: boolean }
+): Promise<RefreshResult> {
   const start = Date.now();
   
   try {
-    const data = await fetchPlayers(date, gameIds);
+    const isPartialGame = !!(gameIds && gameIds.length > 0);
+    if (!options?.skipSlate && !isPartialGame) {
+      const slateResult = await refreshSlate(date);
+      if (!slateResult.success) {
+        return {
+          type: 'hitters',
+          date,
+          success: false,
+          error: `Slate required before hitter rows (FK): ${slateResult.error ?? 'unknown'}`,
+          durationMs: Date.now() - start,
+        };
+      }
+    }
+
+    const data = await fetchPlayers(date, gameIds, { depth: 'full' });
     
     const hitters: HitterDailyRow[] = data.hitters.map(h => ({
       playerId: h.player_id,
@@ -102,6 +122,18 @@ export async function refreshHitters(date: string, gameIds?: string[]): Promise<
         slg: h.season_stats.slg,
         avg: h.season_stats.avg,
       },
+      priorSeasonYear: h.prior_season_year ?? null,
+      priorSeasonStats:
+        h.prior_season_stats && h.prior_season_year != null
+          ? {
+              hr: h.prior_season_stats.home_runs,
+              pa: h.prior_season_stats.plate_appearances,
+              hrPerPA: h.prior_season_stats.hr_per_pa,
+              iso: h.prior_season_stats.iso,
+              slg: h.prior_season_stats.slg,
+              avg: h.prior_season_stats.avg,
+            }
+          : null,
       recentStats: h.recent_stats ? {
         hr: h.recent_stats.home_runs,
         pa: h.recent_stats.plate_appearances,
@@ -117,14 +149,37 @@ export async function refreshHitters(date: string, gameIds?: string[]): Promise<
       odds: null,
     }));
     
+    if (gameIds && gameIds.length > 0) {
+      await cacheService.deleteCachedHittersForGames(date, gameIds);
+    }
     await cacheService.saveHitters(date, hitters);
-    
+
+    let snapshotMergedIntoAll: boolean | undefined;
+    if (gameIds && gameIds.length > 0) {
+      const { mergedIntoAll } = await cacheService.mergeGamesIntoHitterSlateSnapshot(
+        date,
+        gameIds,
+        hitters,
+        data.last_updated
+      );
+      snapshotMergedIntoAll = mergedIntoAll;
+    } else {
+      await cacheService.saveHitterSlateSnapshot(
+        date,
+        undefined,
+        hitters,
+        data.last_updated
+      );
+      snapshotMergedIntoAll = true;
+    }
+
     return {
       type: 'hitters',
       date,
       success: true,
       itemCount: hitters.length,
       durationMs: Date.now() - start,
+      snapshotMergedIntoAll,
     };
   } catch (error) {
     return {
@@ -172,7 +227,7 @@ export async function refreshAll(date: string): Promise<RefreshAllResult> {
   results.push(slateResult);
   
   if (slateResult.success) {
-    const hittersResult = await refreshHitters(date);
+    const hittersResult = await refreshHitters(date, undefined, { skipSlate: true });
     results.push(hittersResult);
     
     if (hittersResult.success) {

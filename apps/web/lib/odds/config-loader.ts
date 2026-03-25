@@ -49,12 +49,6 @@ function loadConfigFromFile(): Partial<OddsConfig> | null {
 }
 
 function applyEnvironmentOverrides(config: OddsConfig): OddsConfig {
-  if (process.env.MOCK_ODDS === 'true') {
-    config.fallbackToMock = true;
-  } else if (process.env.MOCK_ODDS === 'false') {
-    config.fallbackToMock = false;
-  }
-  
   if (process.env.ODDS_STALE_THRESHOLD) {
     const threshold = parseInt(process.env.ODDS_STALE_THRESHOLD, 10);
     if (!isNaN(threshold)) {
@@ -214,7 +208,7 @@ export function createSampleConfigFile(): string {
       retryAttempts: 2,
       retryDelayMs: 1000,
     },
-    fallbackToMock: true,
+    fallbackToMock: false,
     debug: {
       logRequests: true,
       logResponses: false,

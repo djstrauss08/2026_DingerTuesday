@@ -4,8 +4,8 @@ import { createContext, useContext, useState, ReactNode } from "react";
 import { format } from "date-fns";
 
 type DateContextType = {
+  /** Always the current calendar day (client local time) for daily stats. */
   selectedDate: string;
-  setSelectedDate: (date: string) => void;
   selectedGameIds: string[];
   setSelectedGameIds: (ids: string[]) => void;
 };
@@ -13,16 +13,13 @@ type DateContextType = {
 const DateContext = createContext<DateContextType | null>(null);
 
 export function DateProvider({ children }: { children: ReactNode }) {
-  const [selectedDate, setSelectedDate] = useState(
-    format(new Date(), "yyyy-MM-dd")
-  );
+  const selectedDate = format(new Date(), "yyyy-MM-dd");
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
 
   return (
     <DateContext.Provider
       value={{
         selectedDate,
-        setSelectedDate,
         selectedGameIds,
         setSelectedGameIds,
       }}

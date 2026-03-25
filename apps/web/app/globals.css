@@ -62,4 +62,29 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  @keyframes fun-loader-shimmer {
+    0% {
+      background-position: 200% 0;
+    }
+    100% {
+      background-position: -200% 0;
+    }
+  }
+
+  .fun-loader-track {
+    @apply relative h-2 w-full overflow-hidden rounded-full bg-muted;
+  }
+
+  .fun-loader-bar {
+    @apply absolute inset-y-0 left-0 rounded-full bg-primary/80 transition-[width] duration-700 ease-out;
+    background-image: linear-gradient(
+      110deg,
+      hsl(var(--primary) / 0.15) 0%,
+      hsl(var(--primary) / 0.55) 45%,
+      hsl(var(--primary) / 0.25) 90%
+    );
+    background-size: 200% 100%;
+    animation: fun-loader-shimmer 1.8s linear infinite;
+  }
 }

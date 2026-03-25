@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from typing import Optional
+
 from ..models import Game, HitterRow, PlayerDetail, PitcherRow, PitcherDetail
 
 
@@ -12,8 +13,19 @@ class StatsProvider(ABC):
         pass
     
     @abstractmethod
-    def get_hitters_for_games(self, date: str, game_ids: list[str]) -> list[HitterRow]:
-        """Get hitters expected to play in the specified games"""
+    def get_hitters_for_games(
+        self,
+        date: str,
+        game_ids: list[str],
+        *,
+        depth: str = "full",
+    ) -> list[HitterRow]:
+        """Get hitters expected to play in the specified games.
+
+        depth:
+          - full: season + recent + prior + splits + Statcast (default)
+          - summary: roster + season hitting only (far fewer MLB calls; no Savant)
+        """
         pass
     
     @abstractmethod

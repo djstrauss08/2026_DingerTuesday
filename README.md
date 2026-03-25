@@ -73,28 +73,13 @@ cd apps/web && npm run dev
 
 Navigate to [http://localhost:3000](http://localhost:3000)
 
-## Demo Mode
+### Season stats archive (optional, faster season totals)
 
-By default, the app runs in demo mode with mocked odds data. This allows you to:
+For **historical archive imports**, **daily active-season refresh**, DB freshness (`lastSyncedAt`), and **when MLB API is allowed** for season lines, see **[docs/season-stats-pipeline.md](docs/season-stats-pipeline.md)**. Operational details (traces, SQL counts, name+team fallback) remain in **[docs/season-archive.md](docs/season-archive.md)**.
 
-- Explore the full UI without external API dependencies
-- Test all features end-to-end
-- See realistic odds data for demonstration
+## Odds data
 
-To use demo mode, ensure `MOCK_ODDS=true` in your environment.
-
-## Sample Data Mode
-
-To preview the app with 2025-style sample data (no live MLB API needed):
-
-1. **Stats service**: Set `USE_SAMPLE_DATA=true` when starting:
-   ```bash
-   cd apps/stats-service && USE_SAMPLE_DATA=true uvicorn app.main:app --reload --port 8000
-   ```
-
-2. **Web app**: Add `USE_SAMPLE_DATA=true` to `apps/web/.env.local` so the BFF skips caching sample data.
-
-All sample data responses include `_sampleData: true` so the system can separate sample from real data. When you switch back to live data, cached real data remains separate. A banner appears when sample mode is active.
+Stats always come from live MLB providers. Odds use a **paid API** when `ODDS_API_BASE_URL` is set and `MOCK_ODDS` is not `true`; otherwise the [public home run props JSON feed](https://djstrauss08.github.io/HomeRunOdds/api/v1/homerun-props.json) is used when enabled, with **no fabricated sportsbook lines** as fallback (empty odds when nothing is available).
 
 ## Environment Variables
 
@@ -102,10 +87,10 @@ All sample data responses include `_sampleData: true` so the system can separate
 |----------|-------------|---------|
 | `NEXT_PUBLIC_COMING_SOON` | Show coming soon page and block app access (for pre-launch teasers) | `false` |
 | `STATS_SERVICE_URL` | URL to the Python stats service | `http://localhost:8000` |
-| `MOCK_ODDS` | Use mocked odds data | `true` |
-| `USE_SAMPLE_DATA` | Use sample/demo stats instead of live MLB API | `false` |
+| `MOCK_ODDS` | Set to `true` to force-disable the paid odds registry (feed / empty only) | `false` |
 | `ODDS_API_BASE_URL` | Base URL for real odds API | - |
 | `ODDS_API_KEY` | API key for odds provider | - |
+| `HOMERUN_ODDS_FEED_URL` | Public HR props JSON (`false` / empty disables). When unset, uses the [HomeRunOdds GitHub Pages feed](https://djstrauss08.github.io/HomeRunOdds/api/v1/homerun-props.json) if no paid `ODDS_API_BASE_URL` is active | default URL |
 
 ## Key Features
 

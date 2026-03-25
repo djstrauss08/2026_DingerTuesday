@@ -56,3 +56,9 @@ coverage/
 # Misc
 *.log
 .cache/
+
+# Firecrawl / Savant scrape output (local only)
+apps/stats-service/data/savant/
+
+# One-off pybaseball season exports (local only)
+apps/stats-service/data/pybaseball/

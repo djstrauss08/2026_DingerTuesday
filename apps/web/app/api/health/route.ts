@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { checkHealth } from '@/lib/stats/client';
 import { cacheService } from '@/lib/db';
+import { isHomeRunOddsFeedConfigured } from '@/lib/odds/home-run-odds-feed';
 
 export async function GET() {
   let statsServiceStatus = 'unavailable';
@@ -13,7 +14,13 @@ export async function GET() {
     statsServiceStatus = 'unavailable';
   }
   
-  const useMockOdds = process.env.MOCK_ODDS === 'true' || !process.env.ODDS_API_BASE_URL;
+  const paidOdds =
+    process.env.MOCK_ODDS !== 'true' && Boolean(process.env.ODDS_API_BASE_URL);
+  const oddsMode = paidOdds
+    ? 'live'
+    : isHomeRunOddsFeedConfigured()
+      ? 'public_feed'
+      : 'none';
   
   let cacheStats = null;
   let cacheCounts = null;
@@ -31,11 +38,11 @@ export async function GET() {
         mlbApiAvailable: statsServiceData?.mlb_api_available ?? false,
         cacheEntries: statsServiceData?.cache_entries ?? 0,
         uptimeSeconds: statsServiceData?.uptime_seconds ?? 0,
-        useSampleData: statsServiceData?.use_sample_data ?? false,
+        useSampleData: false,
       },
       oddsProvider: {
         status: 'available',
-        mode: useMockOdds ? 'mock' : 'live',
+        mode: oddsMode,
       },
       database: {
         status: cacheCounts ? 'available' : 'unavailable',

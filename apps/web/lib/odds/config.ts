@@ -121,7 +121,7 @@ export const DEFAULT_ODDS_CONFIG: OddsConfig = {
     retryAttempts: 2,
     retryDelayMs: 1000,
   },
-  fallbackToMock: true,
+  fallbackToMock: false,
   debug: {
     logRequests: process.env.NODE_ENV === 'development',
     logResponses: false,

@@ -83,6 +83,36 @@ export type StatsServiceHitter = {
   split_iso_vs_hand: number | null;
   venue_name: string;
   venue_park_factor: number | null;
+  statcast?: {
+    season_year: number;
+    player_id: string;
+    avg_exit_velocity?: number | null;
+    max_exit_velocity?: number | null;
+    sweet_spot_pct?: number | null;
+    hard_hit_pct?: number | null;
+    barrels?: number | null;
+    barrel_pct?: number | null;
+    barrel_pa_pct?: number | null;
+    xba?: number | null;
+    xslg?: number | null;
+    xwoba?: number | null;
+    expected_bip?: number | null;
+  } | null;
+  prior_season_year?: number | null;
+  prior_season_stats?: {
+    games_played: number;
+    plate_appearances: number;
+    at_bats: number;
+    hits: number;
+    home_runs: number;
+    rbi: number;
+    avg: number;
+    obp: number;
+    slg: number;
+    iso: number;
+    hr_per_pa: number;
+  } | null;
+  prior_statcast?: StatsServiceHitter['statcast'];
 };
 
 export type StatsServicePlayerDetail = {
@@ -154,6 +184,10 @@ export type StatsServicePlayerDetail = {
     vs_right_iso?: number;
     vs_right_hr?: number;
   };
+  statcast?: StatsServiceHitter['statcast'];
+  prior_season_year?: number | null;
+  prior_season_stats?: StatsServiceHitter['prior_season_stats'];
+  prior_statcast?: StatsServiceHitter['prior_statcast'];
 };
 
 export async function fetchSlate(date: string, skipCache = false): Promise<{
@@ -175,17 +209,26 @@ export async function fetchSlate(date: string, skipCache = false): Promise<{
   return response.json();
 }
 
-export async function fetchPlayers(date: string, gameIds?: string[]): Promise<{
+export async function fetchPlayers(
+  date: string,
+  gameIds?: string[],
+  options?: { depth?: 'summary' | 'full' }
+): Promise<{
   date: string;
   hitters: StatsServiceHitter[];
   last_updated: string;
   _sampleData?: boolean;
+  _depth?: 'summary' | 'full';
+  _timingMs?: Record<string, number>;
 }> {
   const params = new URLSearchParams({ date });
   if (gameIds && gameIds.length > 0) {
     params.set('game_ids', gameIds.join(','));
   }
-  
+  if (options?.depth) {
+    params.set('depth', options.depth);
+  }
+
   const response = await fetch(`${STATS_SERVICE_URL}/players?${params}`, {
     next: { revalidate: 300 },
   });
@@ -240,6 +283,54 @@ export type StatsServicePitcherRow = {
     iso_against?: number;
   };
   data_source?: string;
+  statcast?: {
+    season_year: number;
+    player_id: string;
+    avg_exit_velocity_allowed?: number | null;
+    max_exit_velocity_allowed?: number | null;
+    sweet_spot_pct_allowed?: number | null;
+    hard_hit_pct_allowed?: number | null;
+    barrels_allowed?: number | null;
+    barrel_pct_allowed?: number | null;
+    barrel_pa_pct_allowed?: number | null;
+    xba_allowed?: number | null;
+    xslg_allowed?: number | null;
+    xwoba_allowed?: number | null;
+    xera?: number | null;
+  } | null;
+  prior_season_year?: number | null;
+  prior_season_stats?: {
+    innings_pitched?: number;
+    era?: number;
+    home_runs?: number;
+    hr_per_9?: number;
+    strikeouts?: number;
+    k_per_9?: number;
+    k_pct?: number;
+    walks?: number;
+    bb_per_9?: number;
+    bb_pct?: number;
+    ground_ball_pct?: number;
+    hits?: number;
+    h_per_9?: number;
+    slg_against?: number;
+    iso_against?: number;
+  } | null;
+  prior_statcast?: {
+    season_year: number;
+    player_id: string;
+    avg_exit_velocity_allowed?: number | null;
+    max_exit_velocity_allowed?: number | null;
+    sweet_spot_pct_allowed?: number | null;
+    hard_hit_pct_allowed?: number | null;
+    barrels_allowed?: number | null;
+    barrel_pct_allowed?: number | null;
+    barrel_pa_pct_allowed?: number | null;
+    xba_allowed?: number | null;
+    xslg_allowed?: number | null;
+    xwoba_allowed?: number | null;
+    xera?: number | null;
+  } | null;
 };
 
 export type StatsServicePitcherDetail = StatsServicePitcherRow & {
@@ -309,6 +400,10 @@ export async function checkHealth(): Promise<{
   cache_entries: number;
   uptime_seconds: number;
   use_sample_data?: boolean;
+  savant_leaderboards_available?: boolean;
+  season_archive_database_configured?: boolean;
+  season_stats_api_fallback?: string;
+  active_season?: string | null;
 }> {
   const response = await fetch(`${STATS_SERVICE_URL}/health`, {
     cache: 'no-store',

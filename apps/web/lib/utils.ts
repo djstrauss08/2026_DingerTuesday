@@ -1,5 +1,19 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { format, isValid, parseISO } from "date-fns";
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Calendar date from YYYY-MM-DD; invalid or empty → today (avoids parseISO throw). */
+export function parseCalendarDate(iso: string): Date {
+  if (!iso?.trim() || !ISO_DATE.test(iso)) return new Date();
+  const d = parseISO(iso);
+  return isValid(d) ? d : new Date();
+}
+
+export function formatCalendarDate(iso: string, fmt: string): string {
+  return format(parseCalendarDate(iso), fmt);
+}
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -28,6 +42,20 @@ export function formatStat(value: number | null | undefined, decimals: number = 
     return "-";
   }
   return value.toFixed(decimals);
+}
+
+/** First finite number found on the object (handles string numerics / alternate API keys). */
+export function pickStatNumber(
+  row: Record<string, unknown>,
+  ...keys: string[]
+): number | null {
+  for (const k of keys) {
+    const v = row[k];
+    if (v == null || v === "") continue;
+    const n = typeof v === "number" ? v : Number(v);
+    if (Number.isFinite(n)) return n;
+  }
+  return null;
 }
 
 export function formatTimeAgo(timestamp: string | null | undefined): string {

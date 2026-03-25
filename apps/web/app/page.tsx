@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchHittersBff, fetchPitchersBff } from "@/lib/bff-client";
 import { useDate } from "@/components/date-context";
 import { GameSelector } from "@/components/game-selector";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowRight, TrendingUp, Clock, Users } from "lucide-react";
 import type { SlateResponse } from "@/lib/types";
-import { format, parseISO } from "date-fns";
+import { formatCalendarDate } from "@/lib/utils";
 
 async function fetchSlate(date: string): Promise<SlateResponse> {
   const res = await fetch(`/api/slate?date=${date}`);
@@ -21,13 +23,33 @@ async function fetchSlate(date: string): Promise<SlateResponse> {
 
 export default function HomePage() {
   const { selectedDate, selectedGameIds } = useDate();
+  const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
     queryKey: ["slate", selectedDate],
     queryFn: () => fetchSlate(selectedDate),
   });
 
-  const displayDate = format(parseISO(selectedDate), "EEEE, MMMM d, yyyy");
+  useEffect(() => {
+    if (!data?.games?.length) return;
+
+    void queryClient.prefetchQuery({
+      queryKey: ["hitters", selectedDate, selectedGameIds],
+      queryFn: () =>
+        fetchHittersBff(selectedDate, selectedGameIds, {
+          depth: "full",
+          includeOdds: false,
+        }),
+      staleTime: 5 * 60 * 1000,
+    });
+    void queryClient.prefetchQuery({
+      queryKey: ["pitchers", selectedDate, selectedGameIds],
+      queryFn: () => fetchPitchersBff(selectedDate, selectedGameIds),
+      staleTime: 10 * 60 * 1000,
+    });
+  }, [data, selectedDate, selectedGameIds, queryClient]);
+
+  const displayDate = formatCalendarDate(selectedDate, "EEEE, MMMM d, yyyy");
 
   return (
     <div className="container mx-auto px-4 py-6">
@@ -131,9 +153,11 @@ export default function HomePage() {
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-yellow-500 mt-1.5 shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-500 mt-1.5 shrink-0" />
                   <span className="text-muted-foreground">
-                    Running in demo mode with mocked odds
+                    {
+                      'Home run props show the "to hit a home run" market when available'
+                    }
                   </span>
                 </li>
               </ul>
