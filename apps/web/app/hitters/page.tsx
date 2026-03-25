@@ -29,10 +29,15 @@ export default function HittersPage() {
 
   useEffect(() => {
     if (!data?.hitters?.length) return;
+    // Skip if any hitter already has live odds attached
+    if (data.hitters.some((h) => h.odds?.best != null)) return;
+
     const sig = `${selectedDate}|${selectedGameIds.join(",")}|${data.lastUpdated}|${data._source ?? ""}`;
     if (oddsOverlaySigRef.current === sig) return;
     oddsOverlaySigRef.current = sig;
+
     let cancelled = false;
+    let completed = false;
     (async () => {
       try {
         const playerIds = data.hitters.map((h) => h.playerId);
@@ -56,6 +61,7 @@ export default function HittersPage() {
           }>;
         });
         if (cancelled) return;
+        completed = true;
         const oddsByPlayerId = oddsRes.oddsByPlayerId ?? {};
         const mergedHitters = data.hitters.map((h) => ({
           ...h,
@@ -71,6 +77,10 @@ export default function HittersPage() {
     })();
     return () => {
       cancelled = true;
+      // If the async was cancelled before completing (e.g. React StrictMode
+      // double-invoke on initial mount with cached data), reset the sig so the
+      // next effect invocation can retry rather than bailing out early.
+      if (!completed) oddsOverlaySigRef.current = null;
     };
   }, [data, selectedDate, selectedGameIds, queryClient]);
 
