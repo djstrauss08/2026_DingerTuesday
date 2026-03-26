@@ -1074,6 +1074,10 @@ class MlbStatsApiProvider(StatsProvider):
                 games = [g for g in games if g.id in game_ids]
             task_args: list[tuple] = []
             for game in games:
+                # Probables for finished/postponed games are stale; slate date can
+                # still include them after final — skip for "who's on tap" lists.
+                if game.status in ("final", "postponed"):
+                    continue
                 if not game.probable_pitchers:
                     continue
                 if game.probable_pitchers.home:

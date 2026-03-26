@@ -851,7 +851,7 @@ class CacheService {
 
   private mapCachedGameToGame(cached: any): Game {
     return {
-      id: cached.id,
+      id: String(cached.id),
       date: cached.date,
       startTime: cached.startTime,
       homeTeam: {

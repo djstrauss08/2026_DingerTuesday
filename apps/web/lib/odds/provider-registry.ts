@@ -134,12 +134,15 @@ export class OddsProviderRegistry {
     eventId: string
   ): Promise<Map<string, OddsSnapshot>> {
     const quotes = await this.fetchOdds(date, playerIds);
+    // BFF always groups by a slate-scoped id (e.g. `${date}-slate`). Provider
+    // payloads use per-game event ids, so quotes would never match without this.
+    const quotesForSlate = quotes.map((q) => ({ ...q, eventId }));
     const snapshots = new Map<string, OddsSnapshot>();
     const staleThreshold = this.config.defaults.staleThresholdSeconds * 1000;
     
     for (const playerId of playerIds) {
       const snapshot = groupQuotesToSnapshot(
-        quotes,
+        quotesForSlate,
         playerId,
         eventId,
         'PLAYER_HOME_RUN',

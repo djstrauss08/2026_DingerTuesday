@@ -21,13 +21,11 @@ import { FunDataLoader } from "@/components/fun-data-loader";
 import { OddsDisplay } from "@/components/odds-display";
 import { SaveButton } from "@/components/save-button";
 import { FilterPanel } from "@/components/filter-panel";
-import { PowerScoreBadge } from "@/components/power-score";
-import { formatStat, formatGameTime, cn } from "@/lib/utils";
+import { formatStat, cn } from "@/lib/utils";
 import {
   computeAllPowerScores,
   applyFilters,
   type HitterFilters,
-  type PowerScore,
 } from "@/lib/analytics";
 import {
   ArrowUpDown,
@@ -133,18 +131,6 @@ export function HittersTable({ hitters, isLoading, date }: HittersTableProps) {
         ),
         size: 40,
         enableSorting: false,
-      },
-      {
-        id: "powerScore",
-        accessorFn: (row) => powerScores.get(row.playerId)?.total ?? 0,
-        header: ({ column }) => (
-          <SortableHeader column={column}>Score</SortableHeader>
-        ),
-        cell: ({ row }) => {
-          const score = powerScores.get(row.original.playerId);
-          return score ? <PowerScoreBadge score={score} compact /> : null;
-        },
-        size: 80,
       },
       {
         accessorKey: "playerName",
@@ -386,7 +372,7 @@ export function HittersTable({ hitters, isLoading, date }: HittersTableProps) {
         enableSorting: false,
       },
     ],
-    [date, powerScores, SortableHeader, baselineYear]
+    [date, SortableHeader, baselineYear]
   );
 
   const table = useReactTable({

@@ -10,17 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
 import { formatGameTime } from "@/lib/utils";
-import type { Game, SlateResponse } from "@/lib/types";
-
-async function fetchSlate(date: string, skipCache = false): Promise<SlateResponse> {
-  const params = new URLSearchParams({ date });
-  if (skipCache) params.set("skipCache", "true");
-  const res = await fetch(`/api/slate?${params}`);
-  if (!res.ok) {
-    throw new Error("Failed to fetch slate");
-  }
-  return res.json();
-}
+import type { Game } from "@/lib/types";
+import { fetchSlateBff } from "@/lib/bff-client";
+import { normalizeGameId } from "@/lib/slate-game-ids";
 
 export function GameSelector() {
   const { selectedDate, selectedGameIds, setSelectedGameIds } = useDate();
@@ -31,7 +23,7 @@ export function GameSelector() {
     queryFn: () => {
       const skip = skipCacheRef.current;
       skipCacheRef.current = false;
-      return fetchSlate(selectedDate, skip);
+      return fetchSlateBff(selectedDate, skip);
     },
   });
 
@@ -40,17 +32,19 @@ export function GameSelector() {
     refetch();
   };
 
-  const toggleGame = (gameId: string) => {
-    if (selectedGameIds.includes(gameId)) {
-      setSelectedGameIds(selectedGameIds.filter((id) => id !== gameId));
+  const toggleGame = (gameId: string | number) => {
+    const id = normalizeGameId(gameId);
+    const normalizedSelected = selectedGameIds.map(normalizeGameId);
+    if (normalizedSelected.includes(id)) {
+      setSelectedGameIds(normalizedSelected.filter((x) => x !== id));
     } else {
-      setSelectedGameIds([...selectedGameIds, gameId]);
+      setSelectedGameIds([...normalizedSelected, id]);
     }
   };
 
   const selectAll = () => {
     if (data?.games) {
-      setSelectedGameIds(data.games.map((g) => g.id));
+      setSelectedGameIds(data.games.map((g) => normalizeGameId(g.id)));
     }
   };
 
@@ -130,9 +124,11 @@ export function GameSelector() {
           <div className="space-y-2">
             {data?.games.map((game) => (
               <GameCard
-                key={game.id}
+                key={normalizeGameId(game.id)}
                 game={game}
-                selected={selectedGameIds.includes(game.id)}
+                selected={selectedGameIds
+                  .map(normalizeGameId)
+                  .includes(normalizeGameId(game.id))}
                 onToggle={() => toggleGame(game.id)}
               />
             ))}

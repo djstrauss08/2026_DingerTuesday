@@ -5,7 +5,12 @@ import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { useDate } from "@/components/date-context";
-import { fetchHittersBff, fetchPitchersBff } from "@/lib/bff-client";
+import {
+  fetchHittersBff,
+  fetchPitchersBff,
+  fetchSlateBff,
+} from "@/lib/bff-client";
+import { reconcileGameIdsWithSlate } from "@/lib/slate-game-ids";
 import { Home, Users, Target, Bookmark, BookOpen } from "lucide-react";
 
 const navItems: { href: "/" | "/hitters" | "/pitchers" | "/shortlist" | "/glossary"; label: string; icon: typeof Home }[] = [
@@ -22,23 +27,41 @@ export function Header() {
   const { selectedDate, selectedGameIds } = useDate();
 
   const prefetchHitters = () => {
-    void queryClient.prefetchQuery({
-      queryKey: ["hitters", selectedDate, selectedGameIds],
-      queryFn: () =>
-        fetchHittersBff(selectedDate, selectedGameIds, {
-          depth: "full",
-          includeOdds: false,
-        }),
-      staleTime: 5 * 60 * 1000,
-    });
+    void (async () => {
+      const slate = await queryClient.ensureQueryData({
+        queryKey: ["slate", selectedDate],
+        queryFn: () => fetchSlateBff(selectedDate),
+        staleTime: 5 * 60 * 1000,
+      });
+      const g = reconcileGameIdsWithSlate(selectedGameIds, slate.games);
+      if (g === undefined) return;
+      await queryClient.prefetchQuery({
+        queryKey: ["hitters", selectedDate, g],
+        queryFn: () =>
+          fetchHittersBff(selectedDate, g, {
+            depth: "full",
+            includeOdds: false,
+          }),
+        staleTime: 5 * 60 * 1000,
+      });
+    })();
   };
 
   const prefetchPitchers = () => {
-    void queryClient.prefetchQuery({
-      queryKey: ["pitchers", selectedDate, selectedGameIds],
-      queryFn: () => fetchPitchersBff(selectedDate, selectedGameIds),
-      staleTime: 10 * 60 * 1000,
-    });
+    void (async () => {
+      const slate = await queryClient.ensureQueryData({
+        queryKey: ["slate", selectedDate],
+        queryFn: () => fetchSlateBff(selectedDate),
+        staleTime: 5 * 60 * 1000,
+      });
+      const g = reconcileGameIdsWithSlate(selectedGameIds, slate.games);
+      if (g === undefined) return;
+      await queryClient.prefetchQuery({
+        queryKey: ["pitchers", selectedDate, g],
+        queryFn: () => fetchPitchersBff(selectedDate, g),
+        staleTime: 10 * 60 * 1000,
+      });
+    })();
   };
 
   return (

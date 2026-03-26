@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cacheService } from '@/lib/db';
-import { 
-  refreshSlate, 
-  refreshHitters, 
-  refreshOdds, 
+import {
+  refreshSlate,
+  refreshHitters,
+  refreshOdds,
   refreshAll,
+  refreshDailySnapshot,
   startAutoRefresh,
   stopAutoRefresh,
   isAutoRefreshRunning,
@@ -95,6 +96,8 @@ export async function POST(request: NextRequest) {
       return handleRefreshOdds(request);
     case 'refresh-all':
       return handleRefreshAll(request);
+    case 'refresh-daily-snapshot':
+      return handleRefreshDailySnapshot(request);
     case 'start-auto-refresh':
       return handleStartAutoRefresh(request);
     case 'stop-auto-refresh':
@@ -157,6 +160,18 @@ async function handleRefreshAll(request: NextRequest) {
   }
   
   const result = await refreshAll(date);
+  return NextResponse.json(result);
+}
+
+/** Same pipeline as cron: includes pitchers; honors DAILY_SNAPSHOT_TTL_SECONDS when set. */
+async function handleRefreshDailySnapshot(request: NextRequest) {
+  const date = request.nextUrl.searchParams.get('date');
+
+  if (!date) {
+    return NextResponse.json({ error: 'date required' }, { status: 400 });
+  }
+
+  const result = await refreshDailySnapshot(date);
   return NextResponse.json(result);
 }
 

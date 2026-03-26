@@ -199,7 +199,7 @@ export async function fetchSlate(date: string, skipCache = false): Promise<{
   const params = new URLSearchParams({ date });
   if (skipCache) params.set("skipCache", "true");
   const response = await fetch(`${STATS_SERVICE_URL}/slate?${params}`, {
-    next: { revalidate: 300 },
+    cache: "no-store",
   });
   
   if (!response.ok) {
@@ -230,7 +230,7 @@ export async function fetchPlayers(
   }
 
   const response = await fetch(`${STATS_SERVICE_URL}/players?${params}`, {
-    next: { revalidate: 300 },
+    cache: "no-store",
   });
   
   if (!response.ok) {
@@ -356,7 +356,8 @@ export type StatsServicePitcherDetail = StatsServicePitcherRow & {
 
 export async function fetchPitchers(
   date: string,
-  gameIds?: string[]
+  gameIds?: string[],
+  options?: { skipCache?: boolean }
 ): Promise<{
   date: string;
   pitchers: StatsServicePitcherRow[];
@@ -367,8 +368,9 @@ export async function fetchPitchers(
   if (gameIds && gameIds.length > 0) {
     params.set('game_ids', gameIds.join(','));
   }
+  if (options?.skipCache) params.set('skipCache', 'true');
   const response = await fetch(`${STATS_SERVICE_URL}/pitchers?${params}`, {
-    next: { revalidate: 600 },
+    cache: "no-store",
   });
   if (!response.ok) {
     throw new Error(`Failed to fetch pitchers: ${response.statusText}`);

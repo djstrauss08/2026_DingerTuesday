@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDate } from "@/components/date-context";
 import { HittersTable } from "@/components/hitters-table";
@@ -8,7 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AlertCircle, RefreshCw } from "lucide-react";
-import { fetchHittersBff } from "@/lib/bff-client";
+import { fetchHittersBff, fetchSlateBff } from "@/lib/bff-client";
+import { reconcileGameIdsWithSlate } from "@/lib/slate-game-ids";
 import type { HittersResponse, OddsSnapshot } from "@/lib/types";
 import { formatCalendarDate } from "@/lib/utils";
 
@@ -17,22 +18,37 @@ export default function HittersPage() {
   const queryClient = useQueryClient();
   const oddsOverlaySigRef = useRef<string | null>(null);
 
+  const { data: slate } = useQuery({
+    queryKey: ["slate", selectedDate],
+    queryFn: () => fetchSlateBff(selectedDate),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const gameIdsForApi = useMemo(
+    () => reconcileGameIdsWithSlate(selectedGameIds, slate?.games),
+    [selectedGameIds, slate?.games]
+  );
+
+  const waitingOnSlateForFilter =
+    selectedGameIds.length > 0 && gameIdsForApi === undefined;
+
   const { data, isPending, error, refetch, isFetching } = useQuery({
-    queryKey: ["hitters", selectedDate, selectedGameIds],
+    queryKey: ["hitters", selectedDate, gameIdsForApi ?? "__slate__"],
     queryFn: () =>
-      fetchHittersBff(selectedDate, selectedGameIds, {
+      fetchHittersBff(selectedDate, gameIdsForApi!, {
         depth: "full",
         includeOdds: false,
       }),
+    enabled: gameIdsForApi !== undefined,
     staleTime: 5 * 60 * 1000,
   });
 
   useEffect(() => {
-    if (!data?.hitters?.length) return;
+    if (gameIdsForApi === undefined || !data?.hitters?.length) return;
     // Skip if any hitter already has live odds attached
     if (data.hitters.some((h) => h.odds?.best != null)) return;
 
-    const sig = `${selectedDate}|${selectedGameIds.join(",")}|${data.lastUpdated}|${data._source ?? ""}`;
+    const sig = `${selectedDate}|${gameIdsForApi.join(",")}|${data.lastUpdated}|${data._source ?? ""}`;
     if (oddsOverlaySigRef.current === sig) return;
     oddsOverlaySigRef.current = sig;
 
@@ -68,7 +84,7 @@ export default function HittersPage() {
           odds: oddsByPlayerId[h.playerId] ?? h.odds ?? null,
         }));
         queryClient.setQueryData<HittersResponse>(
-          ["hitters", selectedDate, selectedGameIds],
+          ["hitters", selectedDate, gameIdsForApi],
           { ...data, hitters: mergedHitters }
         );
       } catch (e) {
@@ -82,7 +98,7 @@ export default function HittersPage() {
       // next effect invocation can retry rather than bailing out early.
       if (!completed) oddsOverlaySigRef.current = null;
     };
-  }, [data, selectedDate, selectedGameIds, queryClient]);
+  }, [data, selectedDate, gameIdsForApi, queryClient]);
 
   const displayDate = formatCalendarDate(selectedDate, "MMMM d, yyyy");
 
@@ -134,7 +150,7 @@ export default function HittersPage() {
       ) : (
         <HittersTable
           hitters={data?.hitters || []}
-          isLoading={isPending}
+          isLoading={isPending || waitingOnSlateForFilter}
           date={selectedDate}
         />
       )}

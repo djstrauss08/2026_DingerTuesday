@@ -1,4 +1,4 @@
-import type { HittersResponse, PitchersResponse } from "@/lib/types";
+import type { HittersResponse, PitchersResponse, SlateResponse } from "@/lib/types";
 
 export type HittersFetchOptions = {
   depth?: "summary" | "full";
@@ -24,11 +24,29 @@ function hittersUrl(
   return `/api/hitters?${params}`;
 }
 
-function pitchersUrl(date: string, gameIds?: string[]) {
+export async function fetchSlateBff(
+  date: string,
+  skipCache = false
+): Promise<SlateResponse> {
+  const params = new URLSearchParams({ date });
+  if (skipCache) params.set("skipCache", "true");
+  const res = await fetch(`/api/slate?${params}`);
+  if (!res.ok) {
+    throw new Error("Failed to fetch slate");
+  }
+  return res.json();
+}
+
+function pitchersUrl(
+  date: string,
+  gameIds?: string[],
+  skipCache?: boolean
+) {
   const params = new URLSearchParams({ date });
   if (gameIds && gameIds.length > 0) {
     params.set("gameIds", gameIds.join(","));
   }
+  if (skipCache) params.set("skipCache", "true");
   return `/api/pitchers?${params}`;
 }
 
@@ -46,9 +64,10 @@ export async function fetchHittersBff(
 
 export async function fetchPitchersBff(
   date: string,
-  gameIds?: string[]
+  gameIds?: string[],
+  options?: { skipCache?: boolean }
 ): Promise<PitchersResponse> {
-  const res = await fetch(pitchersUrl(date, gameIds));
+  const res = await fetch(pitchersUrl(date, gameIds, options?.skipCache));
   if (!res.ok) {
     throw new Error("Failed to fetch pitchers");
   }

@@ -1,6 +1,12 @@
 "use client";
 
-import { createContext, useContext, useState, ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  ReactNode,
+  useEffect,
+} from "react";
 import { format } from "date-fns";
 
 type DateContextType = {
@@ -12,9 +18,23 @@ type DateContextType = {
 
 const DateContext = createContext<DateContextType | null>(null);
 
+const LAST_SLATE_DATE_KEY = "dingerTuesday:lastSlateCalendarDate";
+
 export function DateProvider({ children }: { children: ReactNode }) {
   const selectedDate = format(new Date(), "yyyy-MM-dd");
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const prev = window.sessionStorage.getItem(LAST_SLATE_DATE_KEY);
+      if (prev && prev !== selectedDate) {
+        setSelectedGameIds([]);
+      }
+      window.sessionStorage.setItem(LAST_SLATE_DATE_KEY, selectedDate);
+    } catch {
+      /* ignore */
+    }
+  }, [selectedDate]);
 
   return (
     <DateContext.Provider

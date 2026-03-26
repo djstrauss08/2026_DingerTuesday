@@ -1,25 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchHittersBff, fetchPitchersBff } from "@/lib/bff-client";
+import { fetchHittersBff, fetchPitchersBff, fetchSlateBff } from "@/lib/bff-client";
 import { useDate } from "@/components/date-context";
 import { GameSelector } from "@/components/game-selector";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowRight, TrendingUp, Clock, Users } from "lucide-react";
-import type { SlateResponse } from "@/lib/types";
+import { reconcileGameIdsWithSlate } from "@/lib/slate-game-ids";
 import { formatCalendarDate } from "@/lib/utils";
-
-async function fetchSlate(date: string): Promise<SlateResponse> {
-  const res = await fetch(`/api/slate?date=${date}`);
-  if (!res.ok) {
-    throw new Error("Failed to fetch slate");
-  }
-  return res.json();
-}
 
 export default function HomePage() {
   const { selectedDate, selectedGameIds } = useDate();
@@ -27,27 +19,32 @@ export default function HomePage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["slate", selectedDate],
-    queryFn: () => fetchSlate(selectedDate),
+    queryFn: () => fetchSlateBff(selectedDate),
   });
 
+  const gameIdsForPrefetch = useMemo(
+    () => reconcileGameIdsWithSlate(selectedGameIds, data?.games),
+    [selectedGameIds, data?.games]
+  );
+
   useEffect(() => {
-    if (!data?.games?.length) return;
+    if (!data?.games?.length || gameIdsForPrefetch === undefined) return;
 
     void queryClient.prefetchQuery({
-      queryKey: ["hitters", selectedDate, selectedGameIds],
+      queryKey: ["hitters", selectedDate, gameIdsForPrefetch],
       queryFn: () =>
-        fetchHittersBff(selectedDate, selectedGameIds, {
+        fetchHittersBff(selectedDate, gameIdsForPrefetch, {
           depth: "full",
           includeOdds: false,
         }),
       staleTime: 5 * 60 * 1000,
     });
     void queryClient.prefetchQuery({
-      queryKey: ["pitchers", selectedDate, selectedGameIds],
-      queryFn: () => fetchPitchersBff(selectedDate, selectedGameIds),
+      queryKey: ["pitchers", selectedDate, gameIdsForPrefetch],
+      queryFn: () => fetchPitchersBff(selectedDate, gameIdsForPrefetch),
       staleTime: 10 * 60 * 1000,
     });
-  }, [data, selectedDate, selectedGameIds, queryClient]);
+  }, [data, selectedDate, gameIdsForPrefetch, queryClient]);
 
   const displayDate = formatCalendarDate(selectedDate, "EEEE, MMMM d, yyyy");
 

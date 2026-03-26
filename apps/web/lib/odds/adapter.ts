@@ -119,6 +119,10 @@ export function getOddsProvider(): OddsProvider {
   return emptyOddsProvider;
 }
 
+function snapshotsHaveAnyBest(snapshots: Map<string, OddsSnapshot>): boolean {
+  return [...snapshots.values()].some((s) => s.best != null);
+}
+
 export async function fetchOddsForPlayers(
   date: string,
   playerIds: string[],
@@ -130,7 +134,24 @@ export async function fetchOddsForPlayers(
 
   if (usePaid) {
     ensureInitialized();
-    return getOddsRegistry().fetchOddsSnapshots(date, playerIds, eventId);
+    const fromPaid = await getOddsRegistry().fetchOddsSnapshots(
+      date,
+      playerIds,
+      eventId
+    );
+    if (snapshotsHaveAnyBest(fromPaid)) {
+      return fromPaid;
+    }
+    const fromFeed = await tryPublicHomeRunFeed(
+      date,
+      playerIds,
+      eventId,
+      options
+    );
+    if (fromFeed && snapshotsHaveAnyBest(fromFeed)) {
+      return fromFeed;
+    }
+    return fromPaid;
   }
 
   const fromFeed = await tryPublicHomeRunFeed(

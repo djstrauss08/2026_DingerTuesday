@@ -12,7 +12,8 @@
     "archive:import-historical": "tsx scripts/import-season-archive.ts",
     "archive:refresh-active": "tsx scripts/refresh-active-season.ts",
     "archive:status": "tsx scripts/season-stats-status.ts",
-    "archive:verify": "tsx scripts/verify-season-archive.ts"
+    "archive:verify": "tsx scripts/verify-season-archive.ts",
+    "snapshot:daily": "tsx scripts/daily-snapshot.ts"
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "^7.4.2",

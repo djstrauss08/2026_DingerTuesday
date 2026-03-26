@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
     collector.span('fetchSlate', tFetch);
     
     const games: Game[] = data.games.map(g => ({
-      id: g.id,
+      id: String(g.id),
       date: g.date,
       startTime: g.start_time,
       homeTeam: g.home_team,
